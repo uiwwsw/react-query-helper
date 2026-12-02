@@ -7,13 +7,16 @@
   "category": "개발 도구",
   "symbol": "⇄",
   "color": "#c0cfa5",
-  "summary": "API 함수에서 쿼리 옵션까지, 반복을 줄입니다.",
-  "description": "기존 TypeScript API 함수에서 TanStack Query v5의 query·mutation·무한 쿼리 옵션과 키를 생성합니다. 한·영 데모에서 실제 생성 결과를 확인하고 watch·CI 검증을 연결할 수 있습니다.",
+  "summary": "웹 앱이 서버 데이터를 불러오는 연결 코드를 자동으로 만들어 주는 개발 도구",
+  "description": "React 웹 앱이 서버에서 데이터를 불러오고 저장할 때 필요한 연결 코드를 자동으로 만들어 주는 개발 도구입니다. 이미 작성해 둔 TypeScript API 함수를 읽어 TanStack Query v5에서 쓰는 쿼리 키와 옵션 코드를 생성합니다. 기존 API 코드와 인증, 에러 처리는 그대로 두고, OpenAPI 명세가 없어도 동작합니다. API 함수가 바뀌면 다시 생성해 맞추고, CI에서 생성 파일이 오래됐는지 검사할 수 있습니다. 데모 사이트에서 예제 함수와 실제 생성 결과를 나란히 볼 수 있습니다.",
   "features": [
-    "타입이 있는 쿼리 키·옵션 자동 생성",
-    "query·mutation·무한 쿼리 팩토리",
-    "한국어·영어 실제 생성 코드 데모",
-    "watch·CI 생성 결과 검증"
+    "기존 TypeScript API 함수에서 쿼리 키와 옵션 코드 생성",
+    "함수 이름에 따라 조회용과 변경용 코드를 나눠 생성",
+    "인자와 반환값 타입을 원본 함수에서 그대로 추론",
+    "API 함수가 바뀌면 다시 생성하는 watch 모드",
+    "CI에서 오래된 생성 파일을 찾아내는 검사 명령",
+    "생성 규칙과 템플릿을 프로젝트에 맞게 변경",
+    "데모에서 원본 함수와 생성 결과 비교"
   ],
   "status": "live",
   "links": [
@@ -31,7 +34,7 @@
     }
   ],
   "evidence": {
-    "verifiedAt": "2026-10-20",
-    "note": "main a62c761의 GitHub 연동 production 배포 READY 및 공개 한·영 페이지·사이트맵 HTTP200. GitHub CI 39371254752 전체 성공. 실제 분석기/생성기 예제 전환 및 모바일390 화면 확인. npm 신규 버전 배포는 이 작업에 포함하지 않음."
+    "verifiedAt": "2026-12-02",
+    "note": "2026-12-02 npm 최신 2.0.4(2026-11-26 게시) 확인. 데모 사이트와 GitHub 저장소 HTTP 200, 데모에 실제 생성기로 만든 getUser/createUser/listPosts 원본과 생성 결과가 나옴. README '지금 되는 것'(generate, generate --check, watch, artifactsByName, 커스텀 분석기·템플릿) 기준으로 기능 작성."
   }
 }
