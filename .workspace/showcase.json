@@ -19,6 +19,31 @@
     "데모에서 원본 함수와 생성 결과 비교"
   ],
   "status": "live",
+  "page": {
+    "label": "TypeScript API 함수로 TanStack Query 코드를 만드는 도구",
+    "steps": [
+      {
+        "title": "API 함수 위치 정하기",
+        "text": "프로젝트에 이미 있는 TypeScript API 함수의 위치를 설정합니다."
+      },
+      {
+        "title": "코드 생성하기",
+        "text": "함수 이름에 따라 조회용과 변경용 쿼리 키와 옵션 코드가 만들어집니다. 인자와 반환값 타입은 원본 함수에서 가져옵니다."
+      },
+      {
+        "title": "바뀌면 다시 맞추기",
+        "text": "watch 모드로 API 함수가 바뀔 때 다시 생성하고, CI에서 오래된 생성 파일을 찾습니다."
+      }
+    ],
+    "storyTitle": "누구나 반복하던 연결 코드를 자동으로",
+    "story": [
+      "React Query를 도입하면 API 함수에 연결된 쿼리 키와 옵션 함수를 거의 같은 모양으로 계속 만들게 됩니다. 팀이 바뀌어도 형태는 비슷했고, 그래서 사람이 쓸 필요가 없다고 판단했습니다.",
+      "기존 TypeScript API 함수를 읽어 TanStack Query v5의 쿼리 키와 옵션 코드를 만듭니다. 기존 API 코드와 인증, 에러 처리는 그대로 둡니다. 데모에서 원본 함수와 생성 결과를 나란히 볼 수 있습니다.",
+      "API가 바뀌었는데 생성 결과는 이전 상태로 남는 경우도 다뤘습니다. watch 모드로 다시 생성하고, CI에서 생성 파일이 오래됐는지 검사할 수 있습니다.",
+      "OpenAPI 명세가 있다면 Orval, Kubb, Hey API처럼 명세에서 바로 생성하는 도구가 더 맞을 수 있습니다. 이 도구는 명세 없이 TypeScript 함수만 있는 경우를 위한 것입니다."
+    ],
+    "applicationCategory": "DeveloperApplication"
+  },
   "links": [
     {
       "platform": "web",
