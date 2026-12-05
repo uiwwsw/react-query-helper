@@ -41,16 +41,17 @@ function has(node: ts.Node, kind: ts.SyntaxKind) {
   );
 }
 
-export function analyzeFile(
-  filePath: string,
+export function analyzeSource(
+  fileName: string,
+  text: string,
   config: AnalyzerConfig = {},
 ): FunctionInfo[] {
   const source = ts.createSourceFile(
-    filePath,
-    readFileSync(filePath, "utf8"),
+    fileName,
+    text,
     ts.ScriptTarget.Latest,
     true,
-    filePath.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+    fileName.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
   );
   const diagnostics = (
     source as ts.SourceFile & { parseDiagnostics: ts.Diagnostic[] }
@@ -59,10 +60,18 @@ export function analyzeFile(
     throw new Error(
       ts.formatDiagnosticsWithColorAndContext(diagnostics, {
         getCanonicalFileName: (f) => f,
-        getCurrentDirectory: () => process.cwd(),
+        getCurrentDirectory: () =>
+          typeof process === "undefined" ? "" : process.cwd(),
         getNewLine: () => "\n",
       }),
     );
+  return analyzeSourceCore(source, config);
+}
+
+function analyzeSourceCore(
+  source: ts.SourceFile,
+  config: AnalyzerConfig = {},
+): FunctionInfo[] {
   const functions = new Map<string, FunctionInfo>();
   const exports = new Map<string, string>();
   const identifiers = new Set<string>();
@@ -166,4 +175,11 @@ export function analyzeFile(
         config.includeNames.includes(info.name)) &&
       !config.excludeNames?.includes(info.name),
   );
+}
+
+export function analyzeFile(
+  filePath: string,
+  config: AnalyzerConfig = {},
+): FunctionInfo[] {
+  return analyzeSource(filePath, readFileSync(filePath, "utf8"), config);
 }

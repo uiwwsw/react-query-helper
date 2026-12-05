@@ -1,6 +1,6 @@
 # Sections moved out of the README
 
-[Back to README](../README_EN.md) · [한국어](GUIDE.md) · [Reference](REFERENCE_EN.md)
+[Back to README](../README.md) · [한국어](GUIDE.md) · [Reference](REFERENCE_EN.md)
 
 These sections were moved here when the README was shortened. The content is unchanged.
 

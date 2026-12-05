@@ -1,8 +1,8 @@
 # 설정과 사용 가이드
 
-[README로 돌아가기](../README.md) · [English](REFERENCE_EN.md) · [변경 이력](../CHANGELOG.md)
+[README로 돌아가기](../README.ko.md) · [English](REFERENCE_EN.md) · [변경 이력](../CHANGELOG.md)
 
-2.x 기준 상세 문서입니다. 처음 사용한다면 [빠른 시작](../README.md#quick-start)을 먼저 읽으세요.
+2.x 기준 상세 문서입니다. 처음 사용한다면 [빠른 시작](../README.ko.md#quick-start)을 먼저 읽으세요.
 
 [CLI](#cli) · [설정](#설정) · [생성 규칙](#생성-규칙) · [런타임 옵션](#런타임-옵션) · [무한 쿼리](#무한-쿼리) · [1.x 이전](#1x에서-이전)
 
@@ -294,8 +294,8 @@ npm test
 npm pack
 ```
 
-생성된 `uiwwsw-react-query-helper-2.0.4.tgz`의 실제 경로를 사용해 **앱 디렉토리에서**
-`npm install /absolute/path/to/uiwwsw-react-query-helper-2.0.4.tgz`를 실행합니다.
+생성된 `uiwwsw-react-query-helper-2.1.0.tgz`의 실제 경로를 사용해 **앱 디렉토리에서**
+`npm install /absolute/path/to/uiwwsw-react-query-helper-2.1.0.tgz`를 실행합니다.
 React와 TanStack Query도 앱에 설치한 뒤 README의 `init` 단계부터 진행하세요.
 `npm pack`은 prepack 빌드를 실행하므로 배포에 필요한 dist도 포함됩니다.
 
