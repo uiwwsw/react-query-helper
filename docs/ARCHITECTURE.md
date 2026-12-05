@@ -1,6 +1,6 @@
 # 구성과 의존성
 
-[README로 돌아가기](../README.md) · [English](ARCHITECTURE_EN.md) · [설정과 사용 가이드](REFERENCE.md)
+[README로 돌아가기](../README.ko.md) · [English](ARCHITECTURE_EN.md) · [설정과 사용 가이드](REFERENCE.md)
 
 이 문서는 2.x 소스를 읽고 정리한 내용입니다. 각 모듈이 하는 일, 의존하는 패키지, TanStack Query와 비슷한 도구와의 관계를 적었습니다.
 
@@ -94,13 +94,13 @@ API 소스 파일(.ts/.tsx)
 | `scripts/build-site.mjs`     | 실제 분석기와 생성기로 예제 출력을 만들어 한국어·영어 데모 페이지를 생성합니다                                  |
 | `scripts/check-site.mjs`     | 생성된 데모 페이지의 canonical, hreflang, sitemap, 폰트 등을 검사합니다                                         |
 | `test/`                      | Node 테스트 러너와 `tsc` 타입 테스트. README 예제를 실제로 생성하고 타입 검사합니다                             |
-| `site/`                      | 데모 페이지의 예제 입력(`examples.ts`), 스타일, 스크립트, 정적 자산                                             |
+| `site/`                      | 데모 페이지의 플레이그라운드(`playground.ts`)와 예제(`presets.mjs`), 스타일, 정적 자산                                             |
 | `assets/`                    | 로고와 README 배너 SVG                                                                                          |
 | `docs/`                      | 이 문서, 설정 가이드(`REFERENCE*.md`), 검토 기록(`REVIEW.md`), 데모 배포 메모(`SEO.md`)                         |
 | `.github/`                   | CI, 게시, 문서 위생 검사 워크플로와 검사 스크립트                                                               |
 | `vercel.json`, `.workspace/` | 데모 사이트 배포 설정                                                                                           |
 
-npm 패키지에 들어가는 것은 `dist/`, `README_EN.md`, `CHANGELOG.md`이고, npm이 `README.md`, `LICENSE`, `package.json`을 자동으로 포함합니다(`package.json`의 `files` 기준).
+npm 패키지에 들어가는 것은 `dist/`, `README.ko.md`, `CHANGELOG.md`이고, npm이 `README.md`, `LICENSE`, `package.json`을 자동으로 포함합니다(`package.json`의 `files` 기준).
 
 ## 의존성
 

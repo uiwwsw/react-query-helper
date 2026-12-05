@@ -15,3 +15,10 @@ for (const name of ['favicon-96.png', 'apple-touch-icon.png']) {
  assert.equal(bytes.subarray(1, 4).toString(), 'PNG');
 }
 console.log('Both locales share the branded SVG and PNG favicons.');
+for (const path of ['', 'en/']) {
+ const html = await readFile(`site-dist/${path}index.html`, 'utf8');
+ for (const id of ['id="pg-source"', 'id="pg-path"', 'id="pg-strategy"', 'id="generated"', 'getUserKey']) assert.ok(html.includes(id), id);
+}
+const playground = await readFile('site-dist/playground.js', 'utf8');
+assert.ok(!/from\s*["']node:/.test(playground), 'playground bundle must not import Node built-ins');
+console.log('Playground markup and browser bundle verified.');

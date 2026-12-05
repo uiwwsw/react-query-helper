@@ -1,8 +1,8 @@
 # Configuration and Usage Guide
 
-[Back to README](../README_EN.md) · [한국어](REFERENCE.md) · [Changelog](../CHANGELOG.md)
+[Back to README](../README.md) · [한국어](REFERENCE.md) · [Changelog](../CHANGELOG.md)
 
-This reference describes 2.x. New users should start with the [quick start](../README_EN.md#quick-start).
+This reference describes 2.x. New users should start with the [quick start](../README.md#quick-start).
 
 [CLI](#cli) · [Configuration](#configuration) · [Generation](#generation-rules) · [Options](#runtime-options) · [Infinite queries](#infinite-queries) · [Migration](#migrating-from-1x)
 
@@ -296,7 +296,7 @@ npm pack
 ```
 
 From **your application directory**, install the resulting tarball using its actual path:
-`npm install /absolute/path/to/uiwwsw-react-query-helper-2.0.4.tgz`.
+`npm install /absolute/path/to/uiwwsw-react-query-helper-2.1.0.tgz`.
 Also install React and TanStack Query in the application, then continue at the README's
 `init` step. The prepack build includes the required dist files in the tarball.
 

@@ -1,6 +1,6 @@
 # Architecture and Dependencies
 
-[Back to README](../README_EN.md) · [한국어](ARCHITECTURE.md) · [Configuration and usage guide](REFERENCE_EN.md)
+[Back to README](../README.md) · [한국어](ARCHITECTURE.md) · [Configuration and usage guide](REFERENCE_EN.md)
 
 This page was written from the 2.x source. It lists what each module does, which packages it depends on, and how it relates to TanStack Query and similar tools.
 
@@ -94,13 +94,13 @@ It contains no `QueryClient`, caching, retry logic or hooks.
 | `scripts/build-site.mjs`     | Builds the Korean and English demo pages, with example output from the real analyzer and generator                                  |
 | `scripts/check-site.mjs`     | Checks the built demo pages: canonical, hreflang, sitemap, fonts                                                                    |
 | `test/`                      | Node test runner files and `tsc` type tests. README examples are generated and type-checked for real                                |
-| `site/`                      | Demo page example input (`examples.ts`), styles, script and static assets                                                           |
+| `site/`                      | Demo playground (`playground.ts`), example files (`presets.mjs`), styles and static assets                                                           |
 | `assets/`                    | Logo and README banner SVGs                                                                                                         |
 | `docs/`                      | This page, the configuration guides (`REFERENCE*.md`), the review notes (`REVIEW.md`) and demo deployment notes (`SEO.md`)          |
 | `.github/`                   | CI, publish and documentation-hygiene workflows, and the check script                                                               |
 | `vercel.json`, `.workspace/` | Demo site deployment settings                                                                                                       |
 
-The npm package contains `dist/`, `README_EN.md` and `CHANGELOG.md` (the `files` field), and npm adds `README.md`, `LICENSE` and `package.json` automatically.
+The npm package contains `dist/`, `README.ko.md` and `CHANGELOG.md` (the `files` field), and npm adds `README.md`, `LICENSE` and `package.json` automatically.
 
 ## Dependencies
 

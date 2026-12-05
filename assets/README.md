@@ -1,6 +1,6 @@
 # Brand Assets
 
-[Back to the README](../README.md)
+[Back to the README](../README.ko.md)
 
 ![React Query Helper symbol](logo.svg)
 

@@ -1,6 +1,6 @@
 # README에서 옮긴 상세 내용
 
-[README로 돌아가기](../README.md) · [English](GUIDE_EN.md) · [설정과 사용 가이드](REFERENCE.md)
+[README로 돌아가기](../README.ko.md) · [English](GUIDE_EN.md) · [설정과 사용 가이드](REFERENCE.md)
 
 README를 줄이면서 옮긴 절입니다. 내용은 이전 README와 같습니다.
 

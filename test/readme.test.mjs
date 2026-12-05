@@ -16,7 +16,7 @@ import ts from "typescript";
 const repo = resolve(".");
 const documents = [
   "README.md",
-  "README_EN.md",
+  "README.ko.md",
   "docs/REFERENCE.md",
   "docs/REFERENCE_EN.md",
   "docs/GUIDE.md",
@@ -83,15 +83,18 @@ test("brand assets are self-contained accessible SVGs", async () => {
   }
 });
 
-for (const suffix of ["", "_EN"]) {
-  test(`README${suffix} examples generate and typecheck unchanged`, async (t) => {
+for (const [readmePath, referencePath] of [
+    ["README.md", "docs/REFERENCE_EN.md"],
+    ["README.ko.md", "docs/REFERENCE.md"],
+  ]) {
+  test(`${readmePath} examples generate and typecheck unchanged`, async (t) => {
     const root = await mkdtemp(join(tmpdir(), "rqh-readme-"));
     t.after(() => rm(root, { recursive: true, force: true }));
     const readme = blocks(
-      await readFile(join(repo, `README${suffix}.md`), "utf8"),
+      await readFile(join(repo, readmePath), "utf8"),
     );
     const reference = blocks(
-      await readFile(join(repo, `docs/REFERENCE${suffix}.md`), "utf8"),
+      await readFile(join(repo, referencePath), "utf8"),
     );
     const find = (items, needle) => {
       const block = items.find((m) => m[2].includes(needle));

@@ -1,3 +1,16 @@
 {
-  "description": "Generates and keeps in sync the TanStack Query v5 layer (query keys, queryOptions, infiniteQueryOptions, mutationOptions) from your existing TypeScript API functions. No OpenAPI spec needed; your API code stays as it is. Includes watch mode and a CI check."
+  "description": "TanStack Query codegen without OpenAPI: generates query keys and queryOptions, infiniteQueryOptions and mutationOptions from your existing TypeScript API functions. Try it in the browser playground; watch mode and a CI check included.",
+  "homepage": "https://react-query-helper.vercel.app/en/",
+  "topics": [
+    "react-query",
+    "tanstack-query",
+    "codegen",
+    "code-generator",
+    "typescript",
+    "query-key-factory",
+    "queryoptions",
+    "openapi-alternative",
+    "react",
+    "cli"
+  ]
 }

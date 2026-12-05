@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.1.0
+
+- Add `analyzeSource(fileName, text, config)` to `@uiwwsw/react-query-helper/core/analyzer`, which analyzes source text without reading a file. `analyzeFile` keeps its behavior.
+- The demo site has a playground: paste API functions and see the generated keys and options, produced by the same analyzer, generator and Prettier formatting as `generate`.
+- The npm page shows the English README; the Korean README moved to `README.ko.md`.
+
 ## 2.0.4
 
 - README and package description position the tool as a generator of the TanStack Query layer from existing API functions, with fit and roadmap sections. No code changes.
