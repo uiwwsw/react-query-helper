@@ -20,6 +20,7 @@
   ],
   "status": "live",
   "page": {
+    "problem": "같은 모양의 연결 코드를 계속 손으로 쓴다",
     "label": "TypeScript API 함수로 TanStack Query 코드를 만드는 도구",
     "steps": [
       {
