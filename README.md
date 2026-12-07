@@ -36,7 +36,7 @@ React Query Helper is a TanStack Query (React Query) v5 code generator: it reads
 
 **[Try it in the browser →](https://react-query-helper.vercel.app/en/#demo)** Paste an API function and see the generated keys and options. Nothing to install.
 
-> **Version notice:** This README describes **2.x**. Check the npm badge above for the published version. If you use 1.x, read the [1.3.0 docs](https://github.com/uiwwsw/react-query-helper/blob/v1.3.0/README_EN.md) and [migration guide](https://github.com/uiwwsw/react-query-helper/blob/main/docs/REFERENCE_EN.md#migrating-from-1x). To try changes not yet published, [install from source](https://github.com/uiwwsw/react-query-helper/blob/main/docs/REFERENCE_EN.md#install-from-source-before-npm-publication).
+> **Version notice:** This README describes **2.x**. Check the npm badge above for the published version. If you use 1.x, read the [1.3.0 docs](https://github.com/uiwwsw/react-query-helper/blob/v1.3.0/README_EN.md) and [upgrade guide](https://github.com/uiwwsw/react-query-helper/blob/main/docs/MIGRATION_EN.md). To try changes not yet published, [install from source](https://github.com/uiwwsw/react-query-helper/blob/main/docs/REFERENCE_EN.md#install-from-source-before-npm-publication).
 
 ## Why React Query Helper?
 
@@ -161,7 +161,8 @@ API arguments become part of the cache key. Do not pass tokens or authorization 
 
 ## Docs
 
-- [Configuration and usage reference](docs/REFERENCE_EN.md): CLI, configuration, generation rules, runtime options, infinite queries, migrating from 1.x
+- [Configuration and usage reference](docs/REFERENCE_EN.md): CLI, configuration, generation rules, runtime options, infinite queries
+- [Upgrading from 1.x](docs/MIGRATION_EN.md): taking over old generated files, custom helper modules, mutation variables, keys
 - [Sections moved from the README](docs/GUIDE_EN.md): full feature list, step-by-step install, recipe table, compatibility, dependencies, demo
 - [Architecture and dependencies](docs/ARCHITECTURE_EN.md): module layout, comparison with similar tools
 - [Repository review](docs/REVIEW.md) · [Changelog](CHANGELOG.md) · [Demo](https://react-query-helper.vercel.app/en/)

@@ -19,6 +19,8 @@ const documents = [
   "README.ko.md",
   "docs/REFERENCE.md",
   "docs/REFERENCE_EN.md",
+  "docs/MIGRATION.md",
+  "docs/MIGRATION_EN.md",
   "docs/GUIDE.md",
   "docs/GUIDE_EN.md",
   "docs/ARCHITECTURE.md",
@@ -84,18 +86,14 @@ test("brand assets are self-contained accessible SVGs", async () => {
 });
 
 for (const [readmePath, referencePath] of [
-    ["README.md", "docs/REFERENCE_EN.md"],
-    ["README.ko.md", "docs/REFERENCE.md"],
-  ]) {
+  ["README.md", "docs/REFERENCE_EN.md"],
+  ["README.ko.md", "docs/REFERENCE.md"],
+]) {
   test(`${readmePath} examples generate and typecheck unchanged`, async (t) => {
     const root = await mkdtemp(join(tmpdir(), "rqh-readme-"));
     t.after(() => rm(root, { recursive: true, force: true }));
-    const readme = blocks(
-      await readFile(join(repo, readmePath), "utf8"),
-    );
-    const reference = blocks(
-      await readFile(join(repo, referencePath), "utf8"),
-    );
+    const readme = blocks(await readFile(join(repo, readmePath), "utf8"));
+    const reference = blocks(await readFile(join(repo, referencePath), "utf8"));
     const find = (items, needle) => {
       const block = items.find((m) => m[2].includes(needle));
       assert.ok(block, `Missing documented example: ${needle}`);

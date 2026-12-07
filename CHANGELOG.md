@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.2.0
+
+Upgrading from 1.x, especially with a custom helper module (`templateDir`). See the [upgrade guide](docs/MIGRATION_EN.md).
+
+- `generate --adopt-legacy` takes over unmarked files that 1.x generated: it rewrites them with the ownership header and removes those without a source. Files containing anything 1.x did not write are still refused. The refusal message now lists the files and names the flag.
+- `template.mutationVariables`: `"object"` (default, unchanged output), `"first-arg"` (the 1.x call style, `mutate(body)`) or `"tuple"`. `mutationOption` accepts `{ variablesMode: "first-arg" }`.
+- With a custom `templateDir`, the CLI compiles sample calls against the module and reports a mismatch before the application is typechecked. `template.contractCheck` is `"warn"` (default), `"error"` or `"off"`.
+- Export `TemplateContract`, `QueryOptionHelper`, `MutationOptionHelper` and `InfiniteOptionHelper` types for `satisfies` checks in a helper module.
+- Export `RQH_KEY_VERSION`, which changes with the generated key shape, for use as a persisted-cache buster.
+
 ## 2.1.0
 
 - Add `analyzeSource(fileName, text, config)` to `@uiwwsw/react-query-helper/core/analyzer`, which analyzes source text without reading a file. `analyzeFile` keeps its behavior.

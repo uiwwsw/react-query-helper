@@ -7,7 +7,13 @@ import {
   skipToken,
   type InfiniteData,
 } from "@tanstack/react-query";
-import { queryOption, mutationOption, infiniteOption } from "../dist/index.js";
+import {
+  queryOption,
+  mutationOption,
+  infiniteOption,
+  RQH_KEY_VERSION,
+  TemplateContract,
+} from "../dist/index.js";
 
 const client = new QueryClient();
 const user = queryOption(["user"], async (id: string) => ({
@@ -62,8 +68,8 @@ const paged = pages.withOptions(
   { page: 0 },
 );
 const infiniteData:
-  | InfiniteData<{ next: number; items: string[] }, number>
-  | undefined = useInfiniteQuery(paged).data;
+  InfiniteData<{ next: number; items: string[] }, number> | undefined =
+  useInfiniteQuery(paged).data;
 const names = pages.withOptions(
   {
     initialPageParam: 0,
@@ -107,3 +113,34 @@ const optimistic = arrayMutation.withOptions({
   },
 });
 useMutation(optimistic);
+
+// ---- First-arg mode tests ----
+const firstArg = mutationOption(
+  ["first"],
+  (body: { name: string }, config?: { signal?: AbortSignal }) => body.name,
+  { variablesMode: "first-arg" },
+);
+useMutation(firstArg()).mutate({ name: "a" });
+// @ts-expect-error first-arg mode expects an object, not an array
+useMutation(firstArg()).mutate([{ name: "a" }]);
+// @ts-expect-error second parameter is required (not optional or rest)
+mutationOption(["bad-first"], (id: string, active: boolean) => id, {
+  variablesMode: "first-arg",
+});
+// rest-parameter case that must compile
+mutationOption(["rest"], (id: string, ...tags: string[]) => id, {
+  variablesMode: "first-arg",
+});
+
+// Version constant
+const version: "2" = RQH_KEY_VERSION;
+
+// Explicit three type arguments must still compile
+mutationOption<[string, boolean], string, { id: string; active: boolean }>(
+  ["mapped"],
+  (id: string, active: boolean) => id,
+  { mapVariablesToArgs: (v) => [v.id, v.active] },
+);
+
+// Verify built-in helpers satisfy TemplateContract
+({ queryOption, mutationOption, infiniteOption }) satisfies TemplateContract;

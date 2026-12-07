@@ -8,14 +8,15 @@
 
 ## CLI
 
-| 명령                             | 동작                                                                 |
-| -------------------------------- | -------------------------------------------------------------------- |
-| `init`                           | 현재 디렉토리에 기본 설정 생성. 기존 설정은 덮어쓰지 않음            |
-| `generate`                       | 전체 분석, 변경 파일 갱신, 더 이상 필요하지 않은 소유 생성 파일 정리 |
-| `generate --check`               | 파일을 변경하지 않고 최신 상태 검사. 차이가 있으면 종료 코드 1       |
-| `watch`                          | 최초 생성 후 소스와 설정, 지정한 로컬 플러그인 파일 변경 감시        |
-| `--config ./tools/rqh.config.ts` | 설정 파일 명시 지정. 경로 기준은 해당 설정의 디렉토리                |
-| `help`                           | 사용법 출력                                                          |
+| 명령                             | 동작                                                                                |
+| -------------------------------- | ----------------------------------------------------------------------------------- |
+| `init`                           | 현재 디렉토리에 기본 설정 생성. 기존 설정은 덮어쓰지 않음                           |
+| `generate`                       | 전체 분석, 변경 파일 갱신, 더 이상 필요하지 않은 소유 생성 파일 정리                |
+| `generate --check`               | 파일을 변경하지 않고 최신 상태 검사. 차이가 있으면 종료 코드 1                      |
+| `generate --adopt-legacy`        | 1.x가 만든 표시 없는 파일도 덮어쓰거나 정리. [업그레이드 가이드](MIGRATION.md) 참고 |
+| `watch`                          | 최초 생성 후 소스와 설정, 지정한 로컬 플러그인 파일 변경 감시                       |
+| `--config ./tools/rqh.config.ts` | 설정 파일 명시 지정. 경로 기준은 해당 설정의 디렉토리                               |
+| `help`                           | 사용법 출력                                                                         |
 
 `--init`, `--generate`, `--watch`, `--help` 별칭도 지원합니다.
 잘못된 옵션, 설정, 플러그인, 입력 소스 또는 생성 실패는 종료 코드 1입니다.
@@ -95,6 +96,16 @@ export default {
 `importNames`, `outputNames`로 헬퍼 이름/결과 접미사를 바꿀 수 있습니다.
 중복 이름이나 유효하지 않은 식별자는 오류로 처리합니다.
 
+`mutationVariables`는 인자가 여럿인 API 함수에서 `mutate()`가 받는 값을 고릅니다.
+`"object"`(기본값, `mutate({ id, body })`), `"first-arg"`(첫 인자만. 나머지가 선택 인자일 때),
+`"tuple"`(`mutate([id, body])`) 중 하나입니다.
+
+`templateDir`에 직접 만든 모듈을 지정하면 CLI가 예시 호출을 그 모듈에 대고 컴파일해,
+맞지 않는 점을 앱 타입 검사 전에 알려 줍니다. `contractCheck`는 `"warn"`(기본값),
+`"error"`(파일을 쓰지 않고 종료 코드 1), `"off"` 중 하나입니다. 모듈 쪽에서는
+`satisfies TemplateContract`로 미리 검사할 수 있습니다.
+[직접 만든 헬퍼 모듈](MIGRATION.md#2-직접-만든-헬퍼-모듈)을 참고하세요.
+
 ### 캐시 키
 
 기본 키는 전체 소스 상대경로의 디렉토리, 파일명, 함수명을 포함합니다.
@@ -102,6 +113,9 @@ export default {
 쿼리는 `[...prefix, "query", args]`, 무한 쿼리는 `[...prefix, "infinite", args]`를 사용합니다.
 mutation은 prefix를 사용합니다. `file-only`/`function-only`는 경로 구분을 줄이므로
 서로 다른 파일에서 같은 이름을 쓰는 프로젝트에서는 충돌을 주의하세요.
+
+패키지가 내보내는 `RQH_KEY_VERSION`은 이 키 형태가 바뀔 때마다 바뀝니다. persisted
+cache의 `buster`에 넣으면 예전 키로 저장된 항목이 버려집니다.
 
 ## 런타임 옵션
 
@@ -250,12 +264,15 @@ custom analyzer는 `name`, `parameters`, `isAsync`, `isExported`가 있는 배�
 
 ## 1.x에서 이전
 
+헬퍼 모듈, 호출부, 키의 변경 전후 예시는 [업그레이드 가이드](MIGRATION.md)에 있습니다. 요약하면 다음과 같습니다.
+
 1. Node 22 이상과 TanStack Query 5.102.8 이상을 준비하고 패키지 2.x를 설치합니다.
-2. 이전 생성 파일을 별도 보관한 뒤 다시 생성합니다. 2.x는 소유 표식 없는 파일을 덮어쓰지 않습니다.
-3. 캐시 키가 변경되므로 기존 persisted cache를 비우거나 persistence buster를 올립니다. 수동 queryKey 참조도 바꿉니다.
-4. 무한 캐싱/포커스 재조회 금지가 필요하다면 QueryClient 기본값에 명시합니다.
-5. 직접 만든 다중 인자 mutation은 mapper 또는 `variablesMode: "tuple"`을 지정합니다. 단일 배열은 더 이상 펼쳐지지 않습니다.
-6. 생성된 코드와 앱의 타입 검사를 실행합니다.
+2. `generate --adopt-legacy`를 한 번 실행합니다. 2.x는 소유 표시 없는 파일을 덮어쓰지 않는데, 이 옵션이 1.x가 만든 파일을 넘겨받습니다.
+3. `templateDir`에 직접 만든 모듈을 쓴다면 CLI가 알려 주는 대로 헬퍼 모듈을 고치거나, `mutationVariables: "first-arg"`로 1.x 호출부를 유지합니다.
+4. 수동 queryKey 참조를 바꾸고, persistence buster에 `RQH_KEY_VERSION`을 넣거나 persisted cache를 비웁니다.
+5. 무한 캐싱/포커스 재조회 금지가 필요하다면 QueryClient 기본값에 명시합니다.
+6. 직접 만든 다중 인자 mutation은 mapper 또는 `variablesMode`를 지정합니다. 단일 배열은 더 이상 펼쳐지지 않습니다.
+7. 생성된 코드와 앱의 타입 검사를 실행합니다.
 
 ## 개발과 배포
 
@@ -294,8 +311,8 @@ npm test
 npm pack
 ```
 
-생성된 `uiwwsw-react-query-helper-2.1.0.tgz`의 실제 경로를 사용해 **앱 디렉토리에서**
-`npm install /absolute/path/to/uiwwsw-react-query-helper-2.1.0.tgz`를 실행합니다.
+생성된 `uiwwsw-react-query-helper-2.2.0.tgz`의 실제 경로를 사용해 **앱 디렉토리에서**
+`npm install /absolute/path/to/uiwwsw-react-query-helper-2.2.0.tgz`를 실행합니다.
 React와 TanStack Query도 앱에 설치한 뒤 README의 `init` 단계부터 진행하세요.
 `npm pack`은 prepack 빌드를 실행하므로 배포에 필요한 dist도 포함됩니다.
 
