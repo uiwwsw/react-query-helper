@@ -216,3 +216,302 @@ test("config validation: valid mutationVariables and contractCheck passes", asyn
   const result = run(root, "generate");
   assert.equal(result.status, 0, "valid config should pass");
 });
+
+// ===== New feature tests =====
+
+// 1. no new config -> output identical to snapshot (no __rqh_defaults, __rqh_invalidate, FileKey)
+test("generateOptionsCode: no new config produces clean output", () => {
+  const info1 = buildInfo({
+    name: "getUser",
+    parameters: ["id"],
+    optionalParameters: [false],
+  });
+  const info2 = buildInfo({
+    name: "updateUser",
+    parameters: ["id", "body"],
+    optionalParameters: [false, false],
+  });
+  const code = generateOptionsCode([info1, info2], "./api", {
+    keySegments: ["users"],
+    fileName: "api",
+    templateImportPath: "@uiwwsw/react-query-helper",
+    template: {},
+  });
+  assert.doesNotMatch(code, /__rqh_defaults/);
+  assert.doesNotMatch(code, /__rqh_invalidate/);
+  assert.doesNotMatch(code, /FileKey/);
+  assert.doesNotMatch(code, /withDefaults/);
+  assert.doesNotMatch(code, /withInvalidation/);
+  // Check basic structure still works
+  assert.match(
+    code,
+    /export const getUserKey = \["users","api","getUser"\] as const;/,
+  );
+  assert.match(
+    code,
+    /export const updateUserKey = \["users","api","updateUser"\] as const;/,
+  );
+});
+
+// 2. fileKeys: true -> emits file key constant
+test("generateOptionsCode: fileKeys true emits file key constant", () => {
+  const info = buildInfo({
+    name: "getUser",
+    parameters: ["id"],
+    optionalParameters: [false],
+  });
+  const code = generateOptionsCode([info], "./api", {
+    keySegments: ["users"],
+    fileName: "api",
+    templateImportPath: "@uiwwsw/react-query-helper",
+    template: { fileKeys: true },
+  });
+  assert.match(code, /export const apiFileKey = \["users","api"\] as const;/);
+});
+
+test("generateOptionsCode: fileKeys with user-api fileName", () => {
+  const info = buildInfo({
+    name: "getUser",
+    parameters: ["id"],
+    optionalParameters: [false],
+  });
+  const code = generateOptionsCode([info], "./api", {
+    keySegments: ["users"],
+    fileName: "user-api",
+    templateImportPath: "@uiwwsw/react-query-helper",
+    template: { fileKeys: true },
+  });
+  assert.match(
+    code,
+    /export const userApiFileKey = \["users","user-api"\] as const;/,
+  );
+});
+
+// 3. info.invalidates ["getUser", "*"] on updateUser -> import withInvalidation, wrap, keys before first Option
+test("generateOptionsCode: info.invalidates with star emits invalidation wrapper and keys block", () => {
+  const info1 = buildInfo({
+    name: "getUser",
+    parameters: ["id"],
+    optionalParameters: [false],
+  });
+  const info2 = buildInfo({
+    name: "updateUser",
+    parameters: ["id", "body"],
+    optionalParameters: [false, false],
+    invalidates: ["getUser", "*"],
+  });
+  const code = generateOptionsCode([info1, info2], "./api", {
+    keySegments: ["users"],
+    fileName: "api",
+    templateImportPath: "@uiwwsw/react-query-helper",
+    template: {},
+  });
+  // Check import
+  assert.match(
+    code,
+    /import \{[^}]*withInvalidation as __rqh_invalidate[^}]*\} from "@uiwwsw\/react-query-helper";/,
+  );
+  // Check keys block appears before first Option
+  const keysBlockEnd = code.indexOf("\n\nexport const getUserQueryOption");
+  const invalidateImport = code.indexOf("withInvalidation");
+  assert.ok(
+    invalidateImport < keysBlockEnd,
+    "import should be before first Option",
+  );
+  // Check all Key constants appear before first Option
+  assert.match(
+    code,
+    /export const getUserKey = \["users","api","getUser"\] as const;/,
+  );
+  assert.match(
+    code,
+    /export const updateUserKey = \["users","api","updateUser"\] as const;/,
+  );
+  assert.match(code, /export const apiFileKey = \["users","api"\] as const;/);
+  // Check mutation is wrapped (includes the type args for multi-param mutation)
+  assert.match(code, /__rqh_invalidate\(__rqh_mutation/);
+  // Check keys array contains getUserKey and apiFileKey
+  assert.match(code, /\[getUserKey, apiFileKey\]/);
+});
+
+// 4. template.invalidates overrides info.invalidates
+test("generateOptionsCode: template.invalidates overrides info.invalidates", () => {
+  const info1 = buildInfo({
+    name: "getUser",
+    parameters: ["id"],
+    optionalParameters: [false],
+  });
+  const info2 = buildInfo({
+    name: "updateUser",
+    parameters: ["id", "body"],
+    optionalParameters: [false, false],
+    invalidates: ["getUser"],
+  });
+  const code = generateOptionsCode([info1, info2], "./api", {
+    keySegments: ["users"],
+    fileName: "api",
+    templateImportPath: "@uiwwsw/react-query-helper",
+    template: { invalidates: { updateUser: ["*"] } },
+  });
+  // Should only have apiFileKey in the invalidation array (getUserKey still exists as a constant but not in array)
+  assert.match(code, /__rqh_invalidate\(.*\[apiFileKey\]/);
+});
+
+// 5. unknown name throws "not a generated function"
+test("generateOptionsCode: unknown invalidates name throws", () => {
+  const info1 = buildInfo({
+    name: "getUser",
+    parameters: ["id"],
+    optionalParameters: [false],
+  });
+  const info2 = buildInfo({
+    name: "updateUser",
+    parameters: ["id", "body"],
+    optionalParameters: [false, false],
+    invalidates: ["unknownFunc"],
+  });
+  assert.throws(() => {
+    generateOptionsCode([info1, info2], "./api", {
+      keySegments: ["users"],
+      fileName: "api",
+      templateImportPath: "@uiwwsw/react-query-helper",
+      template: {},
+    });
+  }, /updateUser invalidates "unknownFunc", which is not a generated function in this file\./);
+});
+
+// 5b. "*" with keyStyle function-only throws
+test("generateOptionsCode: star with function-only keyStyle throws", () => {
+  const info = buildInfo({
+    name: "updateUser",
+    parameters: ["id", "body"],
+    optionalParameters: [false, false],
+    invalidates: ["*"],
+  });
+  assert.throws(() => {
+    generateOptionsCode([info], "./api", {
+      keySegments: ["users"],
+      fileName: "api",
+      templateImportPath: "@uiwwsw/react-query-helper",
+      template: { keyStyle: "function-only" },
+    });
+  }, /"@invalidates \*" needs a file key; keyStyle "function-only" has none\./);
+});
+
+// 6. defaultOptions wraps query and mutation, order with invalidation
+test("generateOptionsCode: defaultOptions wraps artifacts correctly", () => {
+  const info1 = buildInfo({
+    name: "getUser",
+    parameters: ["id"],
+    optionalParameters: [false],
+  });
+  const info2 = buildInfo({
+    name: "updateUser",
+    parameters: ["id", "body"],
+    optionalParameters: [false, false],
+    invalidates: ["getUser", "*"],
+  });
+  const code = generateOptionsCode([info1, info2], "./api", {
+    keySegments: ["users"],
+    fileName: "api",
+    templateImportPath: "@uiwwsw/react-query-helper",
+    template: {
+      defaultOptions: {
+        query: { staleTime: 60000 },
+        mutation: { retry: 0 },
+      },
+    },
+  });
+  // Check import for withDefaults
+  assert.match(
+    code,
+    /import \{[^}]*withDefaults as __rqh_defaults[^}]*\} from "@uiwwsw\/react-query-helper";/,
+  );
+  // Query wrapped with defaults
+  assert.match(
+    code,
+    /__rqh_defaults\(__rqh_query\(getUserKey, getUser\), \{"staleTime":60000\}\)/,
+  );
+  // Mutation wrapped with defaults AND invalidation (order: invalidate(defaults(...)))
+  // The defaults alias may have a suffix to avoid collisions
+  assert.match(code, /__rqh_invalidate\(__rqh_defaults_?\(__rqh_mutation/);
+  assert.match(code, /\{"retry":0\}\)/);
+  // Infinite not wrapped
+  assert.doesNotMatch(code, /__rqh_defaults.*infiniteOption/);
+});
+
+test("generateOptionsCode: defaultOptions with invalidation wraps in correct order", () => {
+  const info1 = buildInfo({
+    name: "getUser",
+    parameters: ["id"],
+    optionalParameters: [false],
+  });
+  const info2 = buildInfo({
+    name: "updateUser",
+    parameters: ["id", "body"],
+    optionalParameters: [false, false],
+    invalidates: ["getUser"],
+  });
+  const code = generateOptionsCode([info1, info2], "./api", {
+    keySegments: ["users"],
+    fileName: "api",
+    templateImportPath: "@uiwwsw/react-query-helper",
+    template: {
+      defaultOptions: {
+        mutation: { retry: 0 },
+      },
+    },
+  });
+  // Order: __rqh_invalidate(__rqh_defaults(...), [...])
+  assert.match(code, /__rqh_invalidate\(__rqh_defaults\(__rqh_mutation/);
+  assert.match(code, /\{"retry":0\}\)/);
+  assert.match(code, /\[getUserKey\]/);
+});
+
+// 7. config-loader validation: failing cases and passing
+test("config validation: invalidates value not an array fails", async (t) => {
+  const root = await fixture({
+    "rqh.config.ts":
+      'export default { sourceDir: "./api", outputDir: "./generated", template: { invalidates: { updateUser: "not-an-array" } } };',
+    "api/users.ts":
+      "export const getUser = (id: string) => ({id}); export const updateUser = (id: string, body: any) => ({id, body});",
+  });
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const result = run(root, "generate");
+  assert.notEqual(result.status, 0, "invalid invalidates should fail");
+  assert.match(
+    result.stderr,
+    /template\.invalidates\.updateUser must be an array of non-empty strings/,
+  );
+});
+
+test("config validation: defaultOptions with function value fails", async (t) => {
+  const root = await fixture({
+    "rqh.config.ts":
+      'export default { sourceDir: "./api", outputDir: "./generated", template: { defaultOptions: { query: { staleTime: () => 60000 } } } };',
+    "api/users.ts": "export const getUser = (id: string) => ({id});",
+  });
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const result = run(root, "generate");
+  assert.notEqual(result.status, 0, "function in defaultOptions should fail");
+  assert.match(
+    result.stderr,
+    /template\.defaultOptions must contain only JSON values/,
+  );
+});
+
+test("config validation: valid fileKeys, invalidates, defaultOptions passes", async (t) => {
+  const root = await fixture({
+    "rqh.config.ts":
+      'export default { sourceDir: "./api", outputDir: "./generated", template: { fileKeys: true, invalidates: { updateUser: ["getUser", "*"] }, defaultOptions: { query: { staleTime: 60000 }, mutation: { retry: 0 } } } };',
+    "api/users.ts":
+      "export const getUser = (id: string) => ({id}); export const updateUser = (id: string, body: any) => ({id, body});",
+  });
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const result = run(root, "generate");
+  assert.equal(
+    result.status,
+    0,
+    "valid config with all new options should pass",
+  );
+});

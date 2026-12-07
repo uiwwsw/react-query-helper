@@ -4,7 +4,7 @@
 
 This reference describes 2.x. New users should start with the [quick start](../README.md#quick-start).
 
-[CLI](#cli) · [Configuration](#configuration) · [Generation](#generation-rules) · [Options](#runtime-options) · [Infinite queries](#infinite-queries) · [Migration](#migrating-from-1x)
+[CLI](#cli) · [Configuration](#configuration) · [Generation](#generation-rules) · [Invalidation, routes, mocks](#invalidation-defaults-routes-and-mocks) · [Options](#runtime-options) · [Infinite queries](#infinite-queries) · [Migration](#migrating-from-1x)
 
 ## CLI
 
@@ -54,6 +54,8 @@ only load modules you trust.
 | `template`           | Artifact selection, per-function rules, naming and key style                                   |
 | `customAnalyzerPath` | File/package exporting `analyzeFile(filePath, config)`                                         |
 | `customTemplatePath` | File/package exporting `generateOptionsCode(params)`                                           |
+| `routes`             | `true` writes `rqhRoutes.ts`, generated keys paired with API paths                             |
+| `mocks`              | `{ dir }`: create next-test-mode mock files and check their paths                              |
 
 The init template also ignores test/spec files. Declaration files, node_modules, .git,
 and outputDir are excluded. Nested output directories do not recursively generate themselves.
@@ -117,6 +119,130 @@ Query keys are `[...prefix, "query", args]`; infinite keys are
 
 `RQH_KEY_VERSION`, exported by the package, changes whenever this key shape changes.
 Pass it as the `buster` of a persisted cache so entries with old keys are dropped.
+
+## Invalidation, Defaults, Routes and Mocks
+
+All four are opt-in. Without them the generated output is unchanged.
+
+### File keys and invalidation on success
+
+`template.fileKeys: true` adds one constant per generated file that is a prefix of every
+key in it: `users/api.ts` gets `export const apiFileKey = ["users", "api"] as const`.
+Use it to invalidate or set defaults for a whole file:
+`queryClient.invalidateQueries({ queryKey: apiFileKey })`.
+
+To refetch queries when a mutation succeeds, name them above the API function:
+
+```ts
+// libs/users/api.ts
+/** @invalidates getUser, listUsers */
+export const renameUser = (id: string, body: UserBody) =>
+  http.put(`/users/${id}`, body);
+
+/** @invalidates * */
+export const deleteUser = (id: string) => http.delete(`/users/${id}`);
+```
+
+Names are functions in the same file; `*` is the whole file. The generated mutation
+option invalidates those keys in `onSuccess` and then calls your own `onSuccess` from
+`.withOptions()`. The mutation stays pending until both finish. An unknown name stops
+generation with an error, so a renamed function cannot leave a stale declaration behind.
+`template.invalidates: { renameUser: ["getUser"] }` does the same from the config and
+takes precedence over the comment. For keys in other files, call
+`withInvalidation(factory, keys)` yourself or invalidate in `.withOptions({ onSuccess })`.
+
+Spreading the options and replacing `onSuccess` (`{ ...renameUserMutationOption(), onSuccess }`)
+drops the invalidation; pass `onSuccess` through `.withOptions()` instead.
+
+### Default options from the config
+
+```ts
+template: {
+  defaultOptions: {
+    query: { staleTime: 60_000, retry: 1 },
+    infinite: { staleTime: 60_000 },
+    mutation: { retry: 0 },
+  },
+},
+```
+
+Every generated option of that kind gets these values; `.withOptions()` overrides them.
+Values must be JSON (numbers, strings, booleans, arrays, objects), because they are
+written into the generated files. For functions or `Infinity`, use the `QueryClient`:
+`defaultOptions` for everything, or `queryClient.setQueryDefaults(apiFileKey, { ... })`
+for one file.
+
+### Keys paired with API paths
+
+`routes: true` writes `rqhRoutes.ts` into `outputDir`:
+
+```ts
+export const rqhRoutes = [
+  {
+    key: ["users", "api", "getUser"],
+    name: "getUser",
+    source: "users/api",
+    method: "GET",
+    path: "/users/:id",
+  },
+] as const;
+```
+
+The path is read from the first request in the function body: the first call whose
+first argument (or `url` property) is a string, template or `+` concatenation that
+starts with `/`, optionally after a base URL. Dynamic parts become `:name`. The method
+comes from `.get/.post/...` or a `method: "..."` option, otherwise `GET`. This is a
+reading of the syntax, not of types: a function that builds its URL elsewhere is left
+out of the list.
+
+`keysForPath(rqhRoutes, "/users/1")` returns the matching keys, and
+`routeMatcher(rqhRoutes)` returns a predicate for tools that report changed API paths.
+With [next-test-mode](https://github.com/uiwwsw/next-test-mode), only the queries for
+the changed API are refetched:
+
+```ts
+import { createQueryRefresh } from "@uiwwsw/next-test-mode/react-query";
+import { routeMatcher } from "@uiwwsw/react-query-helper";
+import { rqhRoutes } from "@/options/rqhRoutes";
+
+const refresh = createQueryRefresh(queryClient, {
+  match: routeMatcher(rqhRoutes),
+});
+```
+
+### Mock files for next-test-mode
+
+```ts
+mocks: { dir: "./src/test-mode/features" },
+```
+
+`generate` creates one file per API file that does not have one yet, with a
+`defineMock` entry for each function whose path is known:
+
+```ts
+// src/test-mode/features/users/api.ts
+import { defineMock } from "@uiwwsw/next-test-mode/core";
+
+export const usersApiMocks = [
+  // getUser
+  defineMock("/users/:id", () => ({}), { caseKey: "getUser", method: "GET" }),
+];
+```
+
+The file is yours after that: it is never overwritten, and functions added later are
+not appended. Register the exported list in your test-mode catalog.
+
+Every `defineMock`/`definePatch` call under `mocks.dir` is also compared with the API
+paths. A mock whose path and method no API function calls is printed by `generate` and
+fails `generate --check`, which catches mocks left behind by a changed URL:
+
+```text
+1 mock(s) point at paths no API function calls:
+src/test-mode/features/users/api.ts:6 defineMock("/user/:id") matches no API function in ./libs.
+```
+
+For an API outside `sourceDir`, put a `// rqh-ignore` comment on the line above the call.
+The check is skipped when no path could be read from any API function.
 
 ## Runtime Options
 
@@ -314,7 +440,7 @@ npm pack
 ```
 
 From **your application directory**, install the resulting tarball using its actual path:
-`npm install /absolute/path/to/uiwwsw-react-query-helper-2.2.0.tgz`.
+`npm install /absolute/path/to/uiwwsw-react-query-helper-2.3.0.tgz`.
 Also install React and TanStack Query in the application, then continue at the README's
 `init` step. The prepack build includes the required dist files in the tarball.
 

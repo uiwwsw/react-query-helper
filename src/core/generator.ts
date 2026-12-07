@@ -16,6 +16,12 @@ export interface TemplateConfig {
   mutationVariables?: MutationVariablesStyle;
   /** How the CLI reports a templateDir module that does not accept the generated helper calls. */
   contractCheck?: ContractCheckMode;
+  /** Emit a file-level key constant (<camel>FileKey). */
+  fileKeys?: boolean;
+  /** Mutation function name -> list of names to invalidate ("*" means the file key). */
+  invalidates?: Record<string, string[]>;
+  /** Default options per artifact: { query: { staleTime: 60000 }, mutation: { retry: 0 } }. */
+  defaultOptions?: Partial<Record<GeneratedArtifact, Record<string, unknown>>>;
 }
 interface GenerateOptionsParams {
   keySegments: string[];
@@ -55,6 +61,17 @@ export function validIdentifier(name: string) {
     scanner.scan() === ts.SyntaxKind.EndOfFileToken
   );
 }
+/** Key shared by everything generated from one source file; empty for "function-only". */
+export const fileKeyPrefix = (
+  template: TemplateConfig | undefined,
+  keySegments: string[],
+  fileName: string,
+) =>
+  template?.keyStyle === "function-only"
+    ? []
+    : template?.keyStyle === "file-only"
+      ? [fileName]
+      : [...keySegments, fileName];
 export function generateOptionsCode(
   functionInfos: FunctionInfo[],
   importPath: string,
@@ -109,6 +126,32 @@ export function generateOptionsCode(
     for (const a of artifacts)
       reserve(`${info.name}${template.outputNames?.[a] ?? suffixes[a]}`);
   }
+
+  const invalidated = (info: FunctionInfo) =>
+    template.invalidates?.[info.name] ?? info.invalidates ?? [];
+  const mutations = rows.filter((row) => row.artifacts.includes("mutation"));
+  const usesInvalidation = mutations.some(
+    (row) => invalidated(row.info).length,
+  );
+  const wholeFile = mutations.some((row) =>
+    invalidated(row.info).includes("*"),
+  );
+  const fileKey = fileKeyPrefix(template, keySegments, fileName);
+  if (wholeFile && !fileKey.length)
+    throw new Error(
+      '"@invalidates *" needs a file key; keyStyle "function-only" has none.',
+    );
+  const needsFileKey =
+    wholeFile || (template.fileKeys === true && fileKey.length > 0);
+  const camel = fileName
+    .split(/[^A-Za-z0-9_$]+/)
+    .filter(Boolean)
+    .map((part, i) => (i ? part.charAt(0).toUpperCase() + part.slice(1) : part))
+    .join("");
+  const fileKeyIdent = needsFileKey
+    ? reserve(`${/^\d/.test(camel) ? "_" : ""}${camel}FileKey`)
+    : "";
+
   const helpers = new Map<GeneratedArtifact, string>();
   const helperImports: string[] = [];
   for (const a of new Set(rows.flatMap((row) => row.artifacts))) {
@@ -121,6 +164,26 @@ export function generateOptionsCode(
     helpers.set(a, alias);
     helperImports.push(`${name} as ${alias}`);
   }
+
+  // The wrappers always come from this package, also with a custom templateDir.
+  const extraImports: string[] = [];
+  const wrapper = (name: string, base: string) => {
+    let alias = base;
+    while (occupied.has(alias)) alias += "_";
+    extraImports.push(`${name} as ${reserve(alias)}`);
+    return alias;
+  };
+  const defaults = (artifact: GeneratedArtifact) => {
+    const options = template.defaultOptions?.[artifact];
+    return options && Object.keys(options).length ? options : undefined;
+  };
+  const defaultsHelper = rows.some((row) => row.artifacts.some(defaults))
+    ? wrapper("withDefaults", "__rqh_defaults")
+    : "";
+  const invalidateHelper = usesInvalidation
+    ? wrapper("withInvalidation", "__rqh_invalidate")
+    : "";
+
   let code = `import { ${rows
     .map(({ info }) =>
       info.importName && info.importName !== info.name
@@ -128,19 +191,26 @@ export function generateOptionsCode(
         : info.name,
     )
     .join(", ")} } from ${JSON.stringify(importPath)};\n`;
-  code += `import { ${helperImports.join(", ")} } from ${JSON.stringify(templateImportPath)};\n\n`;
+  code += `import { ${helperImports.join(", ")} } from ${JSON.stringify(templateImportPath)};\n`;
+  if (extraImports.length) {
+    code += `import { ${extraImports.join(", ")} } from "@uiwwsw/react-query-helper";\n`;
+  }
+  code += "\n";
+
+  if (needsFileKey)
+    code += `export const ${fileKeyIdent} = ${JSON.stringify(fileKey)} as const;\n\n`;
+  const keyLine = (info: FunctionInfo) =>
+    `export const ${info.name}Key = ${JSON.stringify([...fileKey, info.name])} as const;\n`;
+  // Invalidation reads other keys when the module loads, so they are declared first.
+  if (usesInvalidation)
+    code += rows.map(({ info }) => keyLine(info)).join("") + "\n";
+
   for (const { info, artifacts } of rows) {
-    const base =
-      template.keyStyle === "function-only"
-        ? []
-        : template.keyStyle === "file-only"
-          ? [fileName]
-          : [...keySegments, fileName];
-    const keyName = `${info.name}Key`;
-    code += `export const ${keyName} = ${JSON.stringify([...base, info.name])} as const;\n`;
+    if (!usesInvalidation) code += keyLine(info);
     for (const artifact of artifacts) {
       const helper = helpers.get(artifact)!;
-      let expression = `${helper}(${keyName}, ${info.name})`;
+      let expression = `${helper}(${info.name}Key, ${info.name})`;
+
       if (artifact === "mutation") {
         const hasRest =
           info.restParameterIndex !== undefined && info.restParameterIndex >= 0;
@@ -157,7 +227,7 @@ export function generateOptionsCode(
               i === info.restParameterIndex,
           );
         if (multi && firstArg) {
-          expression = `${helper}(${keyName}, ${info.name}, { variablesMode: "first-arg" })`;
+          expression = `${helper}(${info.name}Key, ${info.name}, { variablesMode: "first-arg" })`;
         } else if (multi) {
           if (style === "first-arg")
             code += `// mutationVariables "first-arg" needs optional parameters after the first; using the default form.\n`;
@@ -173,12 +243,26 @@ export function generateOptionsCode(
                   `  ${p}${info.optionalParameters?.[i] ? "?" : ""}: Parameters<typeof ${info.name}>[${i}];`,
               )
               .join("\n")}\n};\n`;
-            expression = `${helper}<Parameters<typeof ${info.name}>, Awaited<ReturnType<typeof ${info.name}>>, ${typeName}>(${keyName}, ${info.name}, { mapVariablesToArgs: (variables) => [${info.parameters.map((p) => `variables.${p}`).join(", ")}] })`;
+            expression = `${helper}<Parameters<typeof ${info.name}>, Awaited<ReturnType<typeof ${info.name}>>, ${typeName}>(${info.name}Key, ${info.name}, { mapVariablesToArgs: (variables) => [${info.parameters.map((p) => `variables.${p}`).join(", ")}] })`;
           } else {
-            expression = `${helper}(${keyName}, ${info.name}, { variablesMode: "tuple" })`;
+            expression = `${helper}(${info.name}Key, ${info.name}, { variablesMode: "tuple" })`;
           }
         }
       }
+
+      const options = defaults(artifact);
+      if (options)
+        expression = `${defaultsHelper}(${expression}, ${JSON.stringify(options)})`;
+      const names = artifact === "mutation" ? invalidated(info) : [];
+      if (names.length) {
+        for (const name of names)
+          if (name !== "*" && !rows.some((row) => row.info.name === name))
+            throw new Error(
+              `${info.name} invalidates "${name}", which is not a generated function in this file.`,
+            );
+        expression = `${invalidateHelper}(${expression}, [${names.map((name) => (name === "*" ? fileKeyIdent : `${name}Key`)).join(", ")}])`;
+      }
+
       code += `export const ${info.name}${template.outputNames?.[artifact] ?? suffixes[artifact]} = ${expression};\n`;
     }
     code += "\n";
