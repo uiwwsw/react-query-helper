@@ -19,7 +19,8 @@
   "status": "live",
   "page": {
     "problem": "쿼리 키와 옵션을 매번 손으로 쓴다",
-    "applicationCategory": "DeveloperApplication"
+    "applicationCategory": "DeveloperApplication",
+    "motion": "codegen"
   },
   "links": [
     {
