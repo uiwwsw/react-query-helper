@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.3.0
+
+All opt-in; default output is unchanged. See [Invalidation, Defaults, Routes and Mocks](docs/REFERENCE_EN.md#invalidation-defaults-routes-and-mocks).
+
+- `/** @invalidates getUser, listUsers */` above an API function (or `template.invalidates`) makes the generated mutation option invalidate those keys on success. `*` is the whole file. Unknown names fail generation.
+- `template.fileKeys: true` exports one `<file>FileKey` prefix per generated file.
+- `template.defaultOptions: { query, infinite, mutation }` puts shared JSON options such as `staleTime` and `retry` into every generated option; `.withOptions()` overrides them.
+- `routes: true` writes `rqhRoutes.ts`, pairing each generated key with the method and path its API function calls. New exports `keysForPath`, `routeMatcher` and `matchRoutePath`; `routeMatcher(rqhRoutes)` fits the `match` option of next-test-mode's `createQueryRefresh`.
+- `mocks: { dir }` creates a next-test-mode mock file per API file (never overwritten) and reports `defineMock`/`definePatch` paths that no API function calls; `generate --check` fails on them.
+- New exports `withDefaults` and `withInvalidation` wrap any option factory. The analyzer's `FunctionInfo` gains optional `endpoint` and `invalidates`.
+
 ## 2.2.0
 
 Upgrading from 1.x, especially with a custom helper module (`templateDir`). See the [upgrade guide](docs/MIGRATION_EN.md).

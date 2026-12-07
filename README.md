@@ -74,6 +74,7 @@ Across hundreds of API functions and several developers, key naming, the link be
 - Mutations of functions with two or more arguments get a variables object type and `mapVariablesToArgs`.
 - `withOptions` overrides `staleTime`, `select` and others, with argument, return and `select` result types inferred.
 - `generate --check` writes nothing and exits with code 1 when output is missing, changed or stale.
+- Opt-in: [invalidate queries when a mutation succeeds, shared default options, a list of keys paired with API paths, and next-test-mode mock files](https://github.com/uiwwsw/react-query-helper/blob/main/docs/REFERENCE_EN.md#invalidation-defaults-routes-and-mocks).
 - `watch` regenerates when sources, the config or listed local plugins change.
 - An ownership header on the first line marks generated files; unmarked existing files are never overwritten.
 

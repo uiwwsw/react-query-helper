@@ -4,7 +4,7 @@
 
 2.x 기준 상세 문서입니다. 처음 사용한다면 [빠른 시작](../README.ko.md#quick-start)을 먼저 읽으세요.
 
-[CLI](#cli) · [설정](#설정) · [생성 규칙](#생성-규칙) · [런타임 옵션](#런타임-옵션) · [무한 쿼리](#무한-쿼리) · [1.x 이전](#1x에서-이전)
+[CLI](#cli) · [설정](#설정) · [생성 규칙](#생성-규칙) · [무효화·경로·mock](#무효화-기본-옵션-경로-목록-mock) · [런타임 옵션](#런타임-옵션) · [무한 쿼리](#무한-쿼리) · [1.x 이전](#1x에서-이전)
 
 ## CLI
 
@@ -53,6 +53,8 @@ CommonJS는 `module.exports`를 사용하세요. 설정/플러그인은 개발 �
 | `template`           | 아티팩트 종류, 함수별 생성 규칙, 이름, 키 스타일                                   |
 | `customAnalyzerPath` | `analyzeFile(filePath, config)`를 export하는 로컬 파일 또는 패키지                 |
 | `customTemplatePath` | `generateOptionsCode(params)`를 export하는 로컬 파일 또는 패키지                   |
+| `routes`             | `true`면 생성 키와 API 주소를 짝지은 `rqhRoutes.ts` 생성                           |
+| `mocks`              | `{ dir }`. next-test-mode mock 파일을 만들고 주소를 검사                           |
 
 `node_modules`, `.git`, 출력 디렉토리, 선언 파일은 입력에서 제외됩니다.
 소스 내부에 outputDir를 두어도 출력물을 다시 분석하지 않습니다.
@@ -116,6 +118,127 @@ mutation은 prefix를 사용합니다. `file-only`/`function-only`는 경로 구
 
 패키지가 내보내는 `RQH_KEY_VERSION`은 이 키 형태가 바뀔 때마다 바뀝니다. persisted
 cache의 `buster`에 넣으면 예전 키로 저장된 항목이 버려집니다.
+
+## 무효화, 기본 옵션, 경로 목록, mock
+
+네 가지 모두 켜야 동작합니다. 켜지 않으면 생성 결과는 그대로입니다.
+
+### 파일 키와 성공 시 무효화
+
+`template.fileKeys: true`를 쓰면 생성 파일마다 그 파일의 모든 키 앞부분인 상수가 하나
+생깁니다. `users/api.ts`에는 `export const apiFileKey = ["users", "api"] as const`가
+생깁니다. 파일 전체를 무효화하거나 기본값을 줄 때 씁니다:
+`queryClient.invalidateQueries({ queryKey: apiFileKey })`.
+
+mutation이 성공했을 때 다시 불러올 쿼리는 API 함수 위에 적습니다.
+
+```ts
+// libs/users/api.ts
+/** @invalidates getUser, listUsers */
+export const renameUser = (id: string, body: UserBody) =>
+  http.put(`/users/${id}`, body);
+
+/** @invalidates * */
+export const deleteUser = (id: string) => http.delete(`/users/${id}`);
+```
+
+이름은 같은 파일의 함수이고 `*`는 파일 전체입니다. 생성된 mutation 옵션은 `onSuccess`에서
+이 키들을 무효화한 뒤 `.withOptions()`로 준 `onSuccess`를 부릅니다. 둘 다 끝날 때까지
+mutation은 pending입니다. 없는 이름을 적으면 생성이 오류로 멈추므로, 함수 이름을 바꾼 뒤
+선언만 남는 일이 없습니다. `template.invalidates: { renameUser: ["getUser"] }`로 설정에서
+같은 일을 할 수 있고 주석보다 우선합니다. 다른 파일의 키는 `withInvalidation(factory, keys)`를
+직접 쓰거나 `.withOptions({ onSuccess })`에서 무효화하세요.
+
+옵션을 펼친 뒤 `onSuccess`를 덮어쓰면(`{ ...renameUserMutationOption(), onSuccess }`)
+무효화가 빠집니다. `onSuccess`는 `.withOptions()`로 넘기세요.
+
+### 설정에서 주는 기본 옵션
+
+```ts
+template: {
+  defaultOptions: {
+    query: { staleTime: 60_000, retry: 1 },
+    infinite: { staleTime: 60_000 },
+    mutation: { retry: 0 },
+  },
+},
+```
+
+해당 종류의 생성 옵션 전부에 이 값이 들어가고 `.withOptions()`가 덮어씁니다. 값은 생성
+파일에 그대로 쓰이므로 JSON(숫자, 문자열, 불리언, 배열, 객체)이어야 합니다. 함수나
+`Infinity`는 `QueryClient`에서 주세요. 전체는 `defaultOptions`, 파일 하나는
+`queryClient.setQueryDefaults(apiFileKey, { ... })`입니다.
+
+### 키와 API 주소를 짝지은 목록
+
+`routes: true`를 쓰면 `outputDir`에 `rqhRoutes.ts`가 생깁니다.
+
+```ts
+export const rqhRoutes = [
+  {
+    key: ["users", "api", "getUser"],
+    name: "getUser",
+    source: "users/api",
+    method: "GET",
+    path: "/users/:id",
+  },
+] as const;
+```
+
+주소는 함수 본문의 첫 요청에서 읽습니다. 첫 인자(또는 `url` 속성)가 `/`로 시작하는
+문자열, 템플릿, `+` 연결인 첫 호출이며, 앞에 기본 주소 변수가 붙어도 됩니다. 바뀌는
+부분은 `:이름`이 됩니다. 메서드는 `.get/.post/...`나 `method: "..."` 옵션에서 읽고 없으면
+`GET`입니다. 타입이 아니라 구문만 읽으므로, 주소를 다른 곳에서 만드는 함수는 목록에서
+빠집니다.
+
+`keysForPath(rqhRoutes, "/users/1")`는 해당하는 키를 돌려주고, `routeMatcher(rqhRoutes)`는
+바뀐 API 주소를 알려 주는 도구에 넘길 판별 함수를 돌려줍니다.
+[next-test-mode](https://github.com/uiwwsw/next-test-mode)와 함께 쓰면 바뀐 API의 쿼리만
+다시 불러옵니다.
+
+```ts
+import { createQueryRefresh } from "@uiwwsw/next-test-mode/react-query";
+import { routeMatcher } from "@uiwwsw/react-query-helper";
+import { rqhRoutes } from "@/options/rqhRoutes";
+
+const refresh = createQueryRefresh(queryClient, {
+  match: routeMatcher(rqhRoutes),
+});
+```
+
+### next-test-mode용 mock 파일
+
+```ts
+mocks: { dir: "./src/test-mode/features" },
+```
+
+`generate`는 아직 mock 파일이 없는 API 파일마다 하나씩 만들고, 주소를 읽은 함수마다
+`defineMock` 항목을 넣습니다.
+
+```ts
+// src/test-mode/features/users/api.ts
+import { defineMock } from "@uiwwsw/next-test-mode/core";
+
+export const usersApiMocks = [
+  // getUser
+  defineMock("/users/:id", () => ({}), { caseKey: "getUser", method: "GET" }),
+];
+```
+
+만든 뒤에는 사용자의 파일입니다. 다시 덮어쓰지 않고, 나중에 추가된 함수를 덧붙이지도
+않습니다. export된 목록은 test-mode 카탈로그에 등록하세요.
+
+`mocks.dir` 아래의 모든 `defineMock`/`definePatch` 호출은 API 주소와 비교합니다. 주소와
+메서드가 어떤 API 함수와도 맞지 않는 mock은 `generate`가 출력하고 `generate --check`는
+실패합니다. API 주소가 바뀌어 남겨진 mock을 이렇게 잡습니다.
+
+```text
+1 mock(s) point at paths no API function calls:
+src/test-mode/features/users/api.ts:6 defineMock("/user/:id") matches no API function in ./libs.
+```
+
+`sourceDir` 밖의 API라면 호출 바로 윗줄에 `// rqh-ignore` 주석을 두세요. 어떤 API
+함수에서도 주소를 읽지 못했으면 이 검사는 건너뜁니다.
 
 ## 런타임 옵션
 
@@ -311,8 +434,8 @@ npm test
 npm pack
 ```
 
-생성된 `uiwwsw-react-query-helper-2.2.0.tgz`의 실제 경로를 사용해 **앱 디렉토리에서**
-`npm install /absolute/path/to/uiwwsw-react-query-helper-2.2.0.tgz`를 실행합니다.
+생성된 `uiwwsw-react-query-helper-2.3.0.tgz`의 실제 경로를 사용해 **앱 디렉토리에서**
+`npm install /absolute/path/to/uiwwsw-react-query-helper-2.3.0.tgz`를 실행합니다.
 React와 TanStack Query도 앱에 설치한 뒤 README의 `init` 단계부터 진행하세요.
 `npm pack`은 prepack 빌드를 실행하므로 배포에 필요한 dist도 포함됩니다.
 

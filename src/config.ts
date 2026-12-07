@@ -11,4 +11,8 @@ export interface AutoQueryConfig {
   template?: TemplateConfig;
   customAnalyzerPath?: string;
   customTemplatePath?: string;
+  /** Write rqhRoutes.ts: generated keys paired with API paths. */
+  routes?: boolean;
+  /** Next-test-mode mock files: create skeletons, check paths. */
+  mocks?: { dir: string };
 }

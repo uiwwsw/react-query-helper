@@ -13,6 +13,8 @@ import {
   infiniteOption,
   RQH_KEY_VERSION,
   TemplateContract,
+  withDefaults,
+  withInvalidation,
 } from "../dist/index.js";
 
 const client = new QueryClient();
@@ -144,3 +146,12 @@ mutationOption<[string, boolean], string, { id: string; active: boolean }>(
 
 // Verify built-in helpers satisfy TemplateContract
 ({ queryOption, mutationOption, infiniteOption }) satisfies TemplateContract;
+
+// ---- Type tests for extras.ts ----
+const original = queryOption(["k"], async (id: string) => id);
+const withDefaultsResult = withDefaults(original, { staleTime: 1 });
+const _checkDefaults: typeof original = withDefaultsResult;
+
+const originalMutation = mutationOption(["k"], async (id: string) => id);
+const withInvalidationResult = withInvalidation(originalMutation, [["a"]]);
+const _checkInvalidation: typeof originalMutation = withInvalidationResult;

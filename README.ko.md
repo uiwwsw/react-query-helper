@@ -74,6 +74,7 @@ API 함수가 수백 개가 되고 여러 사람이 함께 관리하면, 키 이
 - 인자가 둘 이상인 함수의 mutation에 변수 객체 타입과 `mapVariablesToArgs`를 생성합니다.
 - `withOptions`로 `staleTime`, `select` 등을 덮어쓰고, 인자·반환·`select` 결과 타입이 추론됩니다.
 - `generate --check`: 파일을 쓰지 않고 누락·변경·오래된 결과가 있으면 종료 코드 1을 반환합니다.
+- 켜서 쓰는 기능: [mutation 성공 시 쿼리 무효화, 공통 기본 옵션, 키와 API 주소를 짝지은 목록, next-test-mode mock 파일](https://github.com/uiwwsw/react-query-helper/blob/main/docs/REFERENCE.md#무효화-기본-옵션-경로-목록-mock).
 - `watch`: 소스, 설정 파일, 지정한 로컬 플러그인이 바뀌면 다시 생성합니다.
 - 생성 파일 첫 줄의 소유 표시로 구분해, 표시 없는 기존 파일은 덮어쓰지 않고 오류로 처리합니다.
 

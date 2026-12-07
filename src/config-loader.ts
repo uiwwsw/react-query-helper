@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { dirname, join, resolve, isAbsolute } from "node:path";
 import { createJiti } from "jiti";
+import { isDeepStrictEqual } from "node:util";
 import type { AutoQueryConfig } from "./config.js";
 import type { FunctionInfo } from "./core/analyzer.js";
 import { validIdentifier } from "./core/generator.js";
@@ -113,6 +114,8 @@ function validate(value: unknown): asserts value is Partial<AutoQueryConfig> {
       "template",
       "customAnalyzerPath",
       "customTemplatePath",
+      "routes",
+      "mocks",
     ],
     "config",
   );
@@ -126,6 +129,19 @@ function validate(value: unknown): asserts value is Partial<AutoQueryConfig> {
   ])
     if (field in value) string(value[field], field);
   if ("ignoredFiles" in value) strings(value.ignoredFiles, "ignoredFiles");
+  if ("routes" in value) {
+    if (typeof value.routes !== "boolean")
+      throw new Error("routes must be a boolean.");
+  }
+  if ("mocks" in value) {
+    const m = value.mocks;
+    if (!m || typeof m !== "object" || Array.isArray(m))
+      throw new Error("mocks must be an object.");
+    if (!("dir" in m) || typeof m.dir !== "string" || !m.dir.trim())
+      throw new Error("mocks.dir must be a non-empty string.");
+    if (Object.keys(m).length !== 1)
+      throw new Error("mocks must have exactly one property: dir.");
+  }
   if (value.analyzer !== undefined) {
     const a = value.analyzer;
     object(a, "analyzer");
@@ -159,6 +175,9 @@ function validate(value: unknown): asserts value is Partial<AutoQueryConfig> {
         "artifactsByName",
         "mutationVariables",
         "contractCheck",
+        "fileKeys",
+        "invalidates",
+        "defaultOptions",
       ],
       "template",
     );
@@ -193,6 +212,66 @@ function validate(value: unknown): asserts value is Partial<AutoQueryConfig> {
             throw new Error(`Invalid identifier in ${field}: ${name}`);
         }
       }
+    // fileKeys: boolean
+    if (t.fileKeys !== undefined && typeof t.fileKeys !== "boolean") {
+      throw new Error("template.fileKeys must be a boolean.");
+    }
+    // invalidates: Record<string, string[]>
+    if (t.invalidates !== undefined) {
+      if (
+        !t.invalidates ||
+        typeof t.invalidates !== "object" ||
+        Array.isArray(t.invalidates)
+      ) {
+        throw new Error("template.invalidates must be an object.");
+      }
+      for (const [key, value] of Object.entries(t.invalidates)) {
+        if (typeof key !== "string" || !key.trim()) {
+          throw new Error(
+            "template.invalidates keys must be non-empty strings.",
+          );
+        }
+        strings(value, `template.invalidates.${key}`);
+      }
+    }
+    // defaultOptions: Partial<Record<GeneratedArtifact, Record<string, unknown>>>
+    if (t.defaultOptions !== undefined) {
+      if (
+        !t.defaultOptions ||
+        typeof t.defaultOptions !== "object" ||
+        Array.isArray(t.defaultOptions)
+      ) {
+        throw new Error("template.defaultOptions must be an object.");
+      }
+      const validArtifacts = ["query", "mutation", "infinite"];
+      for (const [artifact, opts] of Object.entries(t.defaultOptions)) {
+        if (!validArtifacts.includes(artifact)) {
+          throw new Error(
+            `template.defaultOptions key "${artifact}" must be one of: ${validArtifacts.join(", ")}`,
+          );
+        }
+        if (!opts || typeof opts !== "object" || Array.isArray(opts)) {
+          throw new Error(
+            `template.defaultOptions.${artifact} must be an object.`,
+          );
+        }
+        // Validate JSON-serializable (no functions, Infinity, undefined, etc.)
+        try {
+          const str = JSON.stringify(opts);
+          const parsed = JSON.parse(str);
+          if (!isDeepStrictEqual(opts, parsed)) {
+            throw new Error(
+              "template.defaultOptions must contain only JSON values (no functions, Infinity or undefined). Use QueryClient defaults for those.",
+            );
+          }
+        } catch (e) {
+          if (e instanceof Error && e.message.includes("JSON values")) throw e;
+          throw new Error(
+            "template.defaultOptions must contain only JSON values (no functions, Infinity or undefined). Use QueryClient defaults for those.",
+          );
+        }
+      }
+    }
   }
 }
 export async function loadConfig(
