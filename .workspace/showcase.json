@@ -7,7 +7,7 @@
   "category": "개발 도구",
   "symbol": "⇄",
   "color": "#c0cfa5",
-  "summary": "API 함수를 읽어서 TanStack Query 코드를 만들어 준다",
+  "summary": "OpenAPI 없이, 기존 API는 그대로, Query 계층은 자동으로",
   "description": "이미 있는 TypeScript API 함수를 읽어 TanStack Query v5의 쿼리 키와 옵션 코드를 만드는 개발 도구. OpenAPI 명세가 없어도 된다.",
   "features": [
     "TypeScript API 함수에서 쿼리 키와 옵션 생성",
@@ -18,7 +18,7 @@
   ],
   "status": "live",
   "page": {
-    "problem": "쿼리 키와 옵션을 매번 똑같이 손으로 쓴다",
+    "problem": "쿼리 키와 옵션을 매번 손으로 쓴다",
     "applicationCategory": "DeveloperApplication"
   },
   "links": [
