@@ -8,14 +8,15 @@ This reference describes 2.x. New users should start with the [quick start](../R
 
 ## CLI
 
-| Command                          | Behavior                                                                                |
-| -------------------------------- | --------------------------------------------------------------------------------------- |
-| `init`                           | Create a starter config in the current directory without overwriting an existing config |
-| `generate`                       | Analyze all sources, update changed outputs, remove stale files owned by this generator |
-| `generate --check`               | Read-only freshness check; exits 1 for missing, changed, or stale output                |
-| `watch`                          | Generate initially, then watch source, config, and explicitly configured local plugins  |
-| `--config ./tools/rqh.config.ts` | Use an explicit config path; directories resolve relative to that config                |
-| `help`                           | Display usage                                                                           |
+| Command                          | Behavior                                                                                             |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `init`                           | Create a starter config in the current directory without overwriting an existing config              |
+| `generate`                       | Analyze all sources, update changed outputs, remove stale files owned by this generator              |
+| `generate --check`               | Read-only freshness check; exits 1 for missing, changed, or stale output                             |
+| `generate --adopt-legacy`        | Also overwrite or remove unmarked files that 1.x generated; see the [upgrade guide](MIGRATION_EN.md) |
+| `watch`                          | Generate initially, then watch source, config, and explicitly configured local plugins               |
+| `--config ./tools/rqh.config.ts` | Use an explicit config path; directories resolve relative to that config                             |
+| `help`                           | Display usage                                                                                        |
 
 The `--init`, `--generate`, `--watch`, and `--help` aliases remain supported.
 Invalid arguments/config/plugins/sources and generation failures exit 1.
@@ -96,6 +97,16 @@ export default {
 `importNames` and `outputNames` customize helper identifiers and output suffixes.
 Invalid or conflicting generated identifiers fail explicitly.
 
+`mutationVariables` selects what `mutate()` receives for API functions with several
+parameters: `"object"` (default, `mutate({ id, body })`), `"first-arg"` (the first
+parameter only, where the rest are optional) or `"tuple"` (`mutate([id, body])`).
+
+With a custom `templateDir`, the CLI compiles sample calls against that module and
+reports a mismatch before your application is typechecked. `contractCheck` is `"warn"`
+(default), `"error"` (exit 1 without writing) or `"off"`. The module can check itself
+with `satisfies TemplateContract`; see
+[custom helper modules](MIGRATION_EN.md#2-custom-helper-modules).
+
 ### Cache Keys
 
 Default prefixes include all source-relative directories, the filename, and the function.
@@ -103,6 +114,9 @@ For `users/api.ts#getUser`, the prefix is `["users", "api", "getUser"]`.
 Query keys are `[...prefix, "query", args]`; infinite keys are
 `[...prefix, "infinite", args]`; mutations use the prefix. `file-only` and
 `function-only` reduce namespacing and can collide across files.
+
+`RQH_KEY_VERSION`, exported by the package, changes whenever this key shape changes.
+Pass it as the `buster` of a persisted cache so entries with old keys are dropped.
 
 ## Runtime Options
 
@@ -251,12 +265,16 @@ fileName, templateImportPath, and config, and must return a string.
 
 ## Migrating from 1.x
 
+The [upgrade guide](MIGRATION_EN.md) has before/after examples for helper modules,
+call sites and keys. In short:
+
 1. Upgrade to Node 22+ and TanStack Query 5.102.8+, then install version 2.x.
-2. Move old generated files aside and regenerate. Version 2 refuses to overwrite files without its ownership marker.
-3. Update manually constructed keys and clear persisted caches or bump the persistence buster.
-4. Set explicit QueryClient defaults if infinite cache lifetime or disabled focus refetching is desired.
-5. Add an argument mapper or `variablesMode: "tuple"` to direct multi-argument mutations. Single arrays no longer spread.
-6. Regenerate and typecheck your application.
+2. Run `generate --adopt-legacy` once. Version 2 refuses to overwrite files without its ownership marker; this flag takes over the ones 1.x generated.
+3. With a custom `templateDir`, fix what the CLI reports about the helper module, or set `mutationVariables: "first-arg"` to keep 1.x call sites.
+4. Update manually constructed keys, and add `RQH_KEY_VERSION` to the persistence buster or clear persisted caches.
+5. Set explicit QueryClient defaults if infinite cache lifetime or disabled focus refetching is desired.
+6. Add an argument mapper or `variablesMode` to direct multi-argument mutations. Single arrays no longer spread.
+7. Regenerate and typecheck your application.
 
 ## Development and Releases
 
@@ -296,7 +314,7 @@ npm pack
 ```
 
 From **your application directory**, install the resulting tarball using its actual path:
-`npm install /absolute/path/to/uiwwsw-react-query-helper-2.1.0.tgz`.
+`npm install /absolute/path/to/uiwwsw-react-query-helper-2.2.0.tgz`.
 Also install React and TanStack Query in the application, then continue at the README's
 `init` step. The prepack build includes the required dist files in the tarball.
 

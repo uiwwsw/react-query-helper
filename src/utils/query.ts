@@ -104,6 +104,28 @@ export type MutationOptionConfig<TArgs extends unknown[], TVariables> =
       : TVariables extends TArgs
         ? { variablesMode: "tuple"; mapVariablesToArgs?: never }
         : never);
+export type FirstArgMutationConfig<TArgs extends unknown[]> = [
+  first: TArgs[0],
+] extends TArgs
+  ? { variablesMode: "first-arg"; mapVariablesToArgs?: never }
+  : never;
+
+export interface MutationOptionFactory<
+  TArgs extends unknown[],
+  TResult,
+  TVariables,
+> {
+  (): MutationResult<TResult, TVariables, unknown>;
+  withOptions<TOnMutateResult = unknown>(
+    overrides?: MutationOptionOverrides<
+      TArgs,
+      TResult,
+      TVariables,
+      TOnMutateResult
+    >,
+  ): MutationResult<TResult, TVariables, TOnMutateResult>;
+}
+
 export type MutationOptionOverrides<
   TArgs extends unknown[],
   TResult,
@@ -120,6 +142,42 @@ export type MutationOptionOverrides<
     context: MutationFunctionContext & { variables: TVariables; args: TArgs },
   ) => MaybePromise<TResult>;
 };
+
+/**
+ * Version of the generated key shape; it changes only when generated query keys change shape,
+ * so it can be passed as the buster of a TanStack Query persister.
+ */
+export const RQH_KEY_VERSION = "2" as const;
+
+/**
+ * What generated files call on the module named by `templateDir`.
+ * Use with `satisfies` in a custom helper module. The number of type arguments
+ * is not expressible here; the CLI checks that when it generates.
+ */
+export type QueryOptionHelper = <TArgs extends unknown[], TResult>(
+  key: QueryKey,
+  fn: (...args: TArgs) => Promise<TResult>,
+) => (...args: TArgs) => unknown;
+
+export type InfiniteOptionHelper = QueryOptionHelper;
+
+export type MutationOptionHelper = <
+  TArgs extends unknown[],
+  TResult,
+  TVariables = MutationVariables<TArgs>,
+>(
+  key: MutationKey,
+  fn: (...args: TArgs) => Promise<TResult>,
+  ...config: TArgs extends [unknown?]
+    ? [config?: MutationOptionConfig<TArgs, TVariables>]
+    : [config: MutationOptionConfig<TArgs, TVariables>]
+) => () => unknown;
+
+export interface TemplateContract {
+  queryOption: QueryOptionHelper;
+  mutationOption: MutationOptionHelper;
+  infiniteOption: InfiniteOptionHelper;
+}
 
 function resolveArgs<TArgs extends unknown[]>(
   payload: TArgs,
@@ -192,6 +250,12 @@ export function queryOption<TArgs extends unknown[], TResult>(
   return factory;
 }
 
+export function mutationOption<TArgs extends unknown[], TResult>(
+  key: MutationKey,
+  fn: Api<TArgs, TResult>,
+  config: FirstArgMutationConfig<TArgs>,
+): MutationOptionFactory<TArgs, TResult, TArgs[0]>;
+
 export function mutationOption<
   TArgs extends unknown[],
   TResult,
@@ -202,9 +266,22 @@ export function mutationOption<
   ...configuration: TArgs extends [unknown?]
     ? [config?: MutationOptionConfig<TArgs, TVariables>]
     : [config: MutationOptionConfig<TArgs, TVariables>]
+): MutationOptionFactory<TArgs, TResult, TVariables>;
+
+export function mutationOption<
+  TArgs extends unknown[],
+  TResult,
+  TVariables = MutationVariables<TArgs>,
+>(
+  key: MutationKey,
+  fn: Api<TArgs, TResult>,
+  ...configuration:
+    | [config?: MutationOptionConfig<TArgs, TVariables>]
+    | [config: FirstArgMutationConfig<TArgs>]
 ) {
   const config = configuration[0] as
     | MutationOptionConfig<TArgs, TVariables>
+    | FirstArgMutationConfig<TArgs>
     | undefined;
   function build<TOnMutateResult = unknown>(
     overrides: MutationOptionOverrides<
@@ -231,7 +308,9 @@ export function mutationOption<
         ? mapper(variables)
         : config?.variablesMode === "tuple"
           ? (variables as unknown as TArgs)
-          : ((variables === undefined ? [] : [variables]) as TArgs);
+          : config?.variablesMode === "first-arg"
+            ? ([variables] as TArgs)
+            : ((variables === undefined ? [] : [variables]) as TArgs);
       if (!Array.isArray(args))
         throw new TypeError("Mutation argument mapping must return an array.");
       return customFn ? customFn({ ...context, variables, args }) : fn(...args);

@@ -153,17 +153,17 @@ OpenAPI 명세가 있다면 [Orval](https://orval.dev), [Kubb](https://kubb.dev)
 
 ## 필요한 예제 찾기
 
-| 하고 싶은 일                                           | 가이드                                                                                                          |
-| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| 설정 파일, 경로, ignore glob 변경                      | [설정](REFERENCE.md#설정)                           |
-| 함수별 query/mutation 생성 제어                        | [생성 규칙과 캐시 키](REFERENCE.md#생성-규칙)       |
-| mutation 인자, 취소, 옵션 확장                         | [런타임 옵션](REFERENCE.md#런타임-옵션)             |
-| 커서 페이지네이션과 `maxPages`                         | [무한 쿼리](REFERENCE.md#무한-쿼리)                 |
-| 기존 1.x 프로젝트 업그레이드                           | [마이그레이션 체크리스트](REFERENCE.md#1x에서-이전) |
-| 지원하지 않는 문법, 커스텀 플러그인                    | [지원 범위와 확장](REFERENCE.md#범위와-확장)        |
-| 테스트, 로컬 설치, npm 배포 설정                       | [개발과 배포](REFERENCE.md#개발과-배포)             |
-| 모듈별 역할, 의존성, TanStack Query·유사 도구와의 관계 | [구성과 의존성](ARCHITECTURE.md)                    |
-| 이번 개선의 근거와 남은 한계                           | [저장소 검토 기록](REVIEW.md)                       |
+| 하고 싶은 일                                           | 가이드                                        |
+| ------------------------------------------------------ | --------------------------------------------- |
+| 설정 파일, 경로, ignore glob 변경                      | [설정](REFERENCE.md#설정)                     |
+| 함수별 query/mutation 생성 제어                        | [생성 규칙과 캐시 키](REFERENCE.md#생성-규칙) |
+| mutation 인자, 취소, 옵션 확장                         | [런타임 옵션](REFERENCE.md#런타임-옵션)       |
+| 커서 페이지네이션과 `maxPages`                         | [무한 쿼리](REFERENCE.md#무한-쿼리)           |
+| 기존 1.x 프로젝트 업그레이드                           | [업그레이드 가이드](MIGRATION.md)             |
+| 지원하지 않는 문법, 커스텀 플러그인                    | [지원 범위와 확장](REFERENCE.md#범위와-확장)  |
+| 테스트, 로컬 설치, npm 배포 설정                       | [개발과 배포](REFERENCE.md#개발과-배포)       |
+| 모듈별 역할, 의존성, TanStack Query·유사 도구와의 관계 | [구성과 의존성](ARCHITECTURE.md)              |
+| 이번 개선의 근거와 남은 한계                           | [저장소 검토 기록](REVIEW.md)                 |
 
 ## 지원 환경과 주의점
 
@@ -175,7 +175,7 @@ OpenAPI 명세가 있다면 [Orval](https://orval.dev), [Kubb](https://kubb.dev)
 | TypeScript     | 5.8 이상, 생성 코드는 TS 번들러용                  |
 | 브라우저       | 루트 import는 브라우저용, Node 도구는 별도 subpath |
 
-- **2.x는 호환성을 깨는 변경입니다.** 기존 생성 파일을 옮긴 뒤 재생성하고, 수동 키와 persisted cache를 마이그레이션하세요.
+- **2.x는 호환성을 깨는 변경입니다.** [업그레이드 가이드](MIGRATION.md)대로 `generate --adopt-legacy`로 기존 생성 파일을 넘겨받고, 수동 키와 persisted cache를 옮기세요.
 - API 인자는 캐시 키에 포함됩니다. 직렬화 가능한 값만 전달하고 토큰·인증 헤더는 넣지 마세요.
 - 페이지네이션과 요청 취소는 자동 추측하지 않습니다. 커서 매핑과 `AbortSignal` 전달은 API에 맞춰 설정하세요.
 - 최상위 함수가 기본 대상입니다. re-export barrel, 메서드, 모든 generic/overload 관계를 처리하는 범용 TypeScript 변환기는 아닙니다.

@@ -153,13 +153,13 @@ If you have an OpenAPI spec, also consider spec-based tools such as [Orval](http
 
 ## Find a Recipe
 
-| Task                                                                     | Guide                                                                                                                            |
-| ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| Task                                                                     | Guide                                                                |
+| ------------------------------------------------------------------------ | -------------------------------------------------------------------- |
 | Config files, paths, and ignore globs                                    | [Configuration](REFERENCE_EN.md#configuration)                       |
 | Choose query/mutation output per function                                | [Generation and cache keys](REFERENCE_EN.md#generation-rules)        |
 | Mutation arguments, cancellation, overrides                              | [Runtime options](REFERENCE_EN.md#runtime-options)                   |
 | Cursor pagination and `maxPages`                                         | [Infinite queries](REFERENCE_EN.md#infinite-queries)                 |
-| Upgrade an existing 1.x application                                      | [Migration checklist](REFERENCE_EN.md#migrating-from-1x)             |
+| Upgrade an existing 1.x application                                      | [Upgrade guide](MIGRATION_EN.md)                                     |
 | Unsupported syntax and custom plugins                                    | [Scope and extensions](REFERENCE_EN.md#scope-and-extensions)         |
 | Tests, local installation, npm publishing                                | [Development and releases](REFERENCE_EN.md#development-and-releases) |
 | Module roles, dependencies, relation to TanStack Query and similar tools | [Architecture and dependencies](ARCHITECTURE_EN.md)                  |
@@ -175,7 +175,7 @@ If you have an OpenAPI spec, also consider spec-based tools such as [Orval](http
 | TypeScript     | 5.8+; generated code targets TS bundlers             |
 | Browser        | Browser-safe root entry; separate Node tool subpaths |
 
-- **2.x contains breaking changes.** Move legacy generated files aside, regenerate, and migrate manual keys and persisted caches.
+- **2.x contains breaking changes.** Follow the [upgrade guide](MIGRATION_EN.md): take over legacy generated files with `generate --adopt-legacy`, then migrate manual keys and persisted caches.
 - API arguments become part of the cache key. Use serializable values and never include tokens or authorization headers.
 - Pagination and cancellation are explicit. Configure cursor mapping and forward AbortSignal to the request yourself.
 - The analyzer targets top-level functions, not every TypeScript construct. Re-export barrels, methods, and all generic/overload relationships are not universally supported.

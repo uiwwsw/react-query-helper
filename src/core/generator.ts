@@ -4,6 +4,8 @@ import type { FunctionInfo } from "./analyzer.js";
 export type GeneratedArtifact = "query" | "mutation" | "infinite";
 export type KeyStyle = "path" | "file-only" | "function-only";
 export type ArtifactStrategy = "all" | "smart";
+export type MutationVariablesStyle = "object" | "first-arg" | "tuple";
+export type ContractCheckMode = "warn" | "error" | "off";
 export interface TemplateConfig {
   importNames?: Partial<Record<GeneratedArtifact, string>>;
   outputNames?: Partial<Record<GeneratedArtifact, string>>;
@@ -11,6 +13,9 @@ export interface TemplateConfig {
   keyStyle?: KeyStyle;
   artifactStrategy?: ArtifactStrategy;
   artifactsByName?: Record<string, GeneratedArtifact[]>;
+  mutationVariables?: MutationVariablesStyle;
+  /** How the CLI reports a templateDir module that does not accept the generated helper calls. */
+  contractCheck?: ContractCheckMode;
 }
 interface GenerateOptionsParams {
   keySegments: string[];
@@ -139,21 +144,39 @@ export function generateOptionsCode(
       if (artifact === "mutation") {
         const hasRest =
           info.restParameterIndex !== undefined && info.restParameterIndex >= 0;
-        if (
-          info.parameters.length > 1 &&
-          !hasRest &&
-          info.parameters.every(validIdentifier)
-        ) {
-          const typeName = reserve(`${info.name}MutationVariables`);
-          code += `export type ${typeName} = {\n${info.parameters
-            .map(
-              (p, i) =>
-                `  ${p}${info.optionalParameters?.[i] ? "?" : ""}: Parameters<typeof ${info.name}>[${i}];`,
-            )
-            .join("\n")}\n};\n`;
-          expression = `${helper}<Parameters<typeof ${info.name}>, Awaited<ReturnType<typeof ${info.name}>>, ${typeName}>(${keyName}, ${info.name}, { mapVariablesToArgs: (variables) => [${info.parameters.map((p) => `variables.${p}`).join(", ")}] })`;
-        } else if (info.parameters.length > 1 || hasRest) {
-          expression = `${helper}(${keyName}, ${info.name}, { variablesMode: "tuple" })`;
+        const multi = info.parameters.length > 1 || hasRest;
+        const style = template.mutationVariables ?? "object";
+        // "first-arg" passes only the first parameter, so the rest must be omittable.
+        const firstArg =
+          style === "first-arg" &&
+          info.restParameterIndex !== 0 &&
+          info.parameters.every(
+            (_, i) =>
+              i === 0 ||
+              info.optionalParameters?.[i] === true ||
+              i === info.restParameterIndex,
+          );
+        if (multi && firstArg) {
+          expression = `${helper}(${keyName}, ${info.name}, { variablesMode: "first-arg" })`;
+        } else if (multi) {
+          if (style === "first-arg")
+            code += `// mutationVariables "first-arg" needs optional parameters after the first; using the default form.\n`;
+          if (
+            style !== "tuple" &&
+            !hasRest &&
+            info.parameters.every(validIdentifier)
+          ) {
+            const typeName = reserve(`${info.name}MutationVariables`);
+            code += `export type ${typeName} = {\n${info.parameters
+              .map(
+                (p, i) =>
+                  `  ${p}${info.optionalParameters?.[i] ? "?" : ""}: Parameters<typeof ${info.name}>[${i}];`,
+              )
+              .join("\n")}\n};\n`;
+            expression = `${helper}<Parameters<typeof ${info.name}>, Awaited<ReturnType<typeof ${info.name}>>, ${typeName}>(${keyName}, ${info.name}, { mapVariablesToArgs: (variables) => [${info.parameters.map((p) => `variables.${p}`).join(", ")}] })`;
+          } else {
+            expression = `${helper}(${keyName}, ${info.name}, { variablesMode: "tuple" })`;
+          }
         }
       }
       code += `export const ${info.name}${template.outputNames?.[artifact] ?? suffixes[artifact]} = ${expression};\n`;

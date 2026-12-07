@@ -1,8 +1,26 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { infiniteOption, mutationOption, queryOption } from "../dist/index.js";
+import {
+  infiniteOption,
+  mutationOption,
+  queryOption,
+  RQH_KEY_VERSION,
+} from "../dist/index.js";
 import { generateOptionsCode } from "../dist/core/generator.js";
+
+test("mutationOption with first-arg mode calls fn with exactly one argument", async () => {
+  const fn = (...args) => args;
+  const option = mutationOption(["k"], fn, {
+    variablesMode: "first-arg",
+  })();
+  const result = await option.mutationFn({ a: 1 }, {});
+  assert.deepEqual(result, [{ a: 1 }]);
+});
+
+test("RQH_KEY_VERSION is '2'", () => {
+  assert.equal(RQH_KEY_VERSION, "2");
+});
 
 test("queryOption.withOptions can rewrite args and append query key metadata", async () => {
   const getUsers = async (params) => ({

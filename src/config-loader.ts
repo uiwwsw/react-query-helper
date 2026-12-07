@@ -157,6 +157,8 @@ function validate(value: unknown): asserts value is Partial<AutoQueryConfig> {
         "importNames",
         "outputNames",
         "artifactsByName",
+        "mutationVariables",
+        "contractCheck",
       ],
       "template",
     );
@@ -170,6 +172,14 @@ function validate(value: unknown): asserts value is Partial<AutoQueryConfig> {
       choice(t.artifactStrategy, ["all", "smart"], "artifactStrategy");
     if (t.keyStyle !== undefined)
       choice(t.keyStyle, ["path", "file-only", "function-only"], "keyStyle");
+    if (t.mutationVariables !== undefined)
+      choice(
+        t.mutationVariables,
+        ["object", "first-arg", "tuple"],
+        "mutationVariables",
+      );
+    if (t.contractCheck !== undefined)
+      choice(t.contractCheck, ["warn", "error", "off"], "contractCheck");
     if (t.artifactsByName !== undefined) {
       object(t.artifactsByName, "artifactsByName");
       Object.values(t.artifactsByName).forEach(artifactList);

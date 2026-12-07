@@ -23,8 +23,10 @@ import {
 import { randomUUID } from "node:crypto";
 import picomatch from "picomatch";
 import prettier from "prettier";
+import ts from "typescript";
 import { analyzeFile, type FunctionInfo } from "./core/analyzer.js";
 import { generateOptionsCode } from "./core/generator.js";
+import { checkTemplateContract } from "./template-check.js";
 import {
   loadConfig,
   loadModule,
@@ -45,6 +47,66 @@ export default {
 } satisfies AutoQueryConfig;
 `;
 const normalize = (path: string) => path.split(sep).join("/");
+
+export function isLegacyOutput(content: string): boolean {
+  const source = ts.createSourceFile(
+    "legacy.ts",
+    content,
+    ts.ScriptTarget.Latest,
+    true,
+  );
+  const diagnostics = (
+    source as ts.SourceFile & { parseDiagnostics: ts.Diagnostic[] }
+  ).parseDiagnostics;
+  if (diagnostics.length) return false;
+  if (source.statements.length === 0) return false;
+
+  let hasKeyConst = false;
+  for (const stmt of source.statements) {
+    if (ts.isImportDeclaration(stmt)) {
+      continue;
+    }
+    if (ts.isVariableStatement(stmt)) {
+      const modifiers = ts.getModifiers(stmt);
+      const isExported =
+        modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword) ?? false;
+      if (!isExported) return false;
+      if (stmt.declarationList.declarations.length !== 1) return false;
+      const decl = stmt.declarationList.declarations[0];
+      if (!decl || !ts.isIdentifier(decl.name)) return false;
+      const name = decl.name.text;
+      const initializer = decl.initializer;
+      if (!initializer) return false;
+      if (name.endsWith("Key")) {
+        if (!ts.isAsExpression(initializer)) return false;
+        const expr = initializer.expression;
+        if (!ts.isArrayLiteralExpression(expr)) return false;
+        for (const element of expr.elements) {
+          if (!ts.isStringLiteral(element)) return false;
+        }
+        hasKeyConst = true;
+        continue;
+      }
+      if (!ts.isCallExpression(initializer)) return false;
+      const call = initializer;
+      if (!ts.isIdentifier(call.expression)) return false;
+      if (call.arguments.length < 2 || call.arguments.length > 3) return false;
+      const arg0 = call.arguments[0];
+      const arg1 = call.arguments[1];
+      if (!arg0 || !arg1 || !ts.isIdentifier(arg0) || !ts.isIdentifier(arg1))
+        return false;
+      if (arg0.text !== arg1.text + "Key") return false;
+      continue;
+    }
+    if (ts.isTypeAliasDeclaration(stmt)) {
+      const name = stmt.name.text;
+      if (!name.endsWith("MutationVariables")) return false;
+      continue;
+    }
+    return false;
+  }
+  return hasKeyConst;
+}
 const within = (root: string, path: string) => {
   const rel = relative(root, path);
   return (
@@ -144,7 +206,12 @@ async function plugin<T>(
   return value as T;
 }
 
-async function generate(config: ResolvedAutoQueryConfig, check = false) {
+async function generate(
+  config: ResolvedAutoQueryConfig,
+  check = false,
+  adoptLegacy = false,
+  checkContract = true,
+) {
   if (
     !existsSync(config.resolvedSourceDir) ||
     !(await stat(config.resolvedSourceDir)).isDirectory()
@@ -235,7 +302,26 @@ async function generate(config: ResolvedAutoQueryConfig, check = false) {
     existing.set(path, content);
     if (content.startsWith(owner) && !desired.has(path)) stale.push(path);
   }
+
+  if (checkContract) {
+    const contract = checkTemplateContract(
+      config,
+      isAbsolute(config.resolvedTemplateDir)
+        ? modulePath(
+            config.resolvedTemplateDir,
+            join(config.resolvedOutputDir, "probeOptions.ts"),
+          )
+        : config.resolvedTemplateDir,
+      desired.values(),
+    );
+    if (contract.status === "mismatch") {
+      const text = `templateDir "${config.templateDir}" does not accept the helper calls this version generates:\n  ${contract.messages.join("\n  ")}\nGenerated files will fail type checking the same way. Guide: https://github.com/uiwwsw/react-query-helper/blob/main/docs/MIGRATION_EN.md#2-custom-helper-modules`;
+      if (config.template?.contractCheck === "error") throw new Error(text);
+      console.error(text);
+    } else if (contract.messages.length) console.error(contract.messages[0]);
+  }
   // Validate every destination before writing or pruning anything.
+  const unownedPaths: string[] = [];
   for (const [path] of desired) {
     const physical = await physicalPath(path);
     if (!within(outputRoot, physical) || physical !== path)
@@ -243,11 +329,45 @@ async function generate(config: ResolvedAutoQueryConfig, check = false) {
     const content =
       existing.get(path) ??
       (existsSync(path) ? await readFile(path, "utf8") : undefined);
-    if (content !== undefined && !content.startsWith(owner))
-      throw new Error(
-        `Refusing to overwrite an unowned file: ${path}. Move legacy generated files before regenerating.`,
-      );
+    if (content !== undefined && !content.startsWith(owner)) {
+      if (adoptLegacy && isLegacyOutput(content)) {
+        // acceptable, will be overwritten
+      } else {
+        unownedPaths.push(path);
+      }
+    }
   }
+  if (unownedPaths.length > 0) {
+    const example = unownedPaths
+      .slice(0, 3)
+      .map((p) => relative(config.configDir, p))
+      .join(", ");
+    throw new Error(
+      `Refusing to overwrite ${unownedPaths.length} unowned file(s), for example: ${example}. If 1.x generated them, run generate --adopt-legacy; otherwise move them aside.`,
+    );
+  }
+
+  // Handle legacy files for adoptLegacy mode
+  let adoptedCount = 0;
+  let removedWithoutSourceCount = 0;
+  if (adoptLegacy) {
+    for (const path of await walk(config.resolvedOutputDir)) {
+      if (!path.endsWith("Options.ts")) continue;
+      const content = existing.get(path);
+      if (!content) continue;
+      if (content.startsWith(owner)) continue;
+      if (isLegacyOutput(content)) {
+        if (desired.has(path)) {
+          adoptedCount++;
+          // Don't add to stale - let it be handled by the changed logic (will be overwritten)
+        } else {
+          stale.push(path);
+          removedWithoutSourceCount++;
+        }
+      }
+    }
+  }
+
   const changed = [...desired].filter(
     ([path, content]) => existing.get(path) !== content,
   );
@@ -263,20 +383,26 @@ async function generate(config: ResolvedAutoQueryConfig, check = false) {
   console.log(
     `${check ? "Checked" : "Generated"} ${desired.size} files; ${changed.length} changed; ${stale.length} stale.`,
   );
+  if (adoptLegacy && (adoptedCount > 0 || removedWithoutSourceCount > 0)) {
+    console.log(
+      `Adopted ${adoptedCount} legacy file(s); removed ${removedWithoutSourceCount} without a source.`,
+    );
+  }
 }
 function usage() {
   console.log(
-    "Usage: react-query-helper init|generate|watch [--config <path>] [--check]",
+    "Usage: react-query-helper init|generate|watch [--config <path>] [--check] [--adopt-legacy]",
   );
   console.log(
-    "Aliases: --init, --generate, --watch, --help. --check is for generate only.",
+    "Aliases: --init, --generate, --watch, --help. --check is for generate only. --adopt-legacy is for generate and watch only.",
   );
 }
 async function main() {
   const args = process.argv.slice(2);
   let command: string | undefined,
     configPath: string | undefined,
-    check = false;
+    check = false,
+    adoptLegacy = false;
   for (let i = 0; i < args.length; i++) {
     const arg = args[i]!;
     if (arg === "--help" || arg === "-h" || arg === "help") {
@@ -288,6 +414,7 @@ async function main() {
       if (!configPath || configPath.startsWith("--"))
         throw new Error("--config requires a path.");
     } else if (arg === "--check") check = true;
+    else if (arg === "--adopt-legacy") adoptLegacy = true;
     else if (
       ["init", "generate", "watch", "--init", "--generate", "--watch"].includes(
         arg,
@@ -304,6 +431,8 @@ async function main() {
   }
   if (check && command !== "generate")
     throw new Error("--check requires generate.");
+  if (adoptLegacy && command === "init")
+    throw new Error("--adopt-legacy requires generate or watch.");
   if (command === "init") {
     const path = resolve(configPath ?? "rqh.config.ts");
     if (existsSync(path) || (!configPath && resolveConfigPath())) {
@@ -320,7 +449,7 @@ async function main() {
     return;
   }
   let config = await loadConfig({ configPath });
-  await generate(config, check);
+  await generate(config, check, adoptLegacy);
   if (command !== "watch") return;
   const paths = (c: ResolvedAutoQueryConfig) =>
     [
@@ -348,7 +477,7 @@ async function main() {
         pending = false;
         try {
           const next = await loadConfig({ configPath });
-          await generate(next);
+          await generate(next, false, adoptLegacy, false);
           const previous = paths(config);
           config = next;
           await watcher.unwatch(
