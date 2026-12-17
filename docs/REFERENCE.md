@@ -409,16 +409,10 @@ npm run smoke
 브라우저 번들 및 NodeNext 타입을 검사합니다. 기존 레거시 Bun 잠금 파일은 제거했고
 `package-lock.json`을 기준으로 재현합니다.
 
-`main`/PR에서는 CI 검증만 실행합니다. 배포는 package.json과 일치하는 `vX.Y.Z` 태그를
-push하거나 해당 태그에서 수동 실행합니다. 검증/테스트/패키지 설치 검사 후 공개 npm에 provenance와 함께 게시합니다.
-
-```sh
-npm version major  # 릴리즈 종류에 맞게 major/minor/patch 선택
-git push origin main --follow-tags
-```
-
-저장소의 `NPM_TOKEN`에는 게시 권한이 있는 유효한 npm 토큰이 필요합니다.
-npm에서 이 워크플로의 trusted publisher를 설정한 경우 OIDC 게시도 사용할 수 있습니다.
+게시 워크플로는 `main`에서 실행합니다. 입력한 `vX.Y.Z` 태그가 현재 커밋을 가리키고
+`package.json` 버전과 일치해야 합니다. 태그를 푸시해도 자동으로 게시되지 않습니다.
+테스트와 소비자 설치 검사를 통과하면 npm에 provenance와 함께 게시합니다.
+최신 공개 버전이 Trusted Publisher를 통해 게시됐다면 게시 단계에 기존 토큰을 전달하지 않습니다.
 이미 게시한 버전은 재게시할 수 없으므로 변경 시 새 버전을 사용하세요.
 
 ### npm 게시 전 소스에서 설치하기

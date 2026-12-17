@@ -414,16 +414,10 @@ Tests cover runtime behavior, emitted TypeScript, config formats, exit failures,
 a real tarball install, browser bundling and NodeNext types. package-lock.json is authoritative;
 the stale Bun lockfile was removed.
 
-Main pushes and pull requests run CI. Publishing requires a vX.Y.Z tag matching package.json,
-including manual runs on a tag. Publishing runs validation, tests, and consumer-package checks first.
-
-```sh
-npm version major  # choose major/minor/patch for the actual release
-git push origin main --follow-tags
-```
-
-The repository NPM_TOKEN must be a valid token with publishing permission. Alternatively,
-configure the npm trusted publisher for this workflow to use OIDC. Releases include provenance.
+The publishing workflow runs on `main`. Its `vX.Y.Z` input must match the package
+version and point to the current commit. Pushing a tag does not trigger publication.
+After tests and consumer checks pass, the workflow publishes with provenance.
+It omits the legacy token when the latest public version used a trusted publisher.
 Already published versions cannot be overwritten; changes require a new version.
 
 ### Install from source before npm publication
